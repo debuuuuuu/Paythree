@@ -60,6 +60,41 @@ const server = new Server(
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
     {
+      name: "marketplace_create_job",
+      description: "Create an unfunded draft job. Requires marketplace_create_job permission.",
+      inputSchema: { type: "object", properties: {
+        listingId: { type: "string" }, brief: { type: "string" }, maxAmountXlm: { type: "string" },
+        deadline: { type: "string", description: "ISO date with timezone" }, idempotencyKey: { type: "string" },
+      }, required: ["listingId", "brief", "maxAmountXlm", "deadline", "idempotencyKey"] },
+    },
+    {
+      name: "marketplace_job_status", description: "Read a job owned by this session.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
+    {
+      name: "marketplace_cancel_job", description: "Cancel an unfunded draft owned by this session.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
+    {
+      name: "marketplace_browse",
+      description: "Browse active banner PNG API listings. No payment is made.",
+      inputSchema: { type: "object", properties: {} },
+    },
+    {
+      name: "marketplace_publish",
+      description: "Publish a banner API listing. Requires marketplace_publish permission. No payment is made.",
+      inputSchema: { type: "object", properties: {
+        title: { type: "string" }, description: { type: "string" }, endpointUrl: { type: "string" },
+        priceXlm: { type: "string" }, width: { type: "number" }, height: { type: "number" },
+        idempotencyKey: { type: "string" },
+      }, required: ["title", "description", "endpointUrl", "priceXlm", "width", "height", "idempotencyKey"] },
+    },
+    {
+      name: "marketplace_archive",
+      description: "Archive your listing. Requires marketplace_publish permission.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
+    {
       name: "get_balance",
       description:
         "Get the Pay3 smart-account (allocation) balances for the authenticated AI session.",
@@ -216,6 +251,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const args = (request.params.arguments ?? {}) as Record<string, unknown>;
 
   try {
+    if (name === "marketplace_create_job" || name === "marketplace_job_status" || name === "marketplace_cancel_job") {
+      const path = name === "marketplace_create_job" ? "/marketplace/jobs"
+        : "/marketplace/jobs/" + encodeURIComponent(String(args.id ?? "")) + (name === "marketplace_cancel_job" ? "/cancel" : "");
+      const { ok, body } = await apiFetch(path, name === "marketplace_job_status" ? undefined : {
+        method: "POST", body: JSON.stringify(args),
+      });
+      return textResult(body, !ok);
+    }
+
+    if (name === "marketplace_browse" || name === "marketplace_publish" || name === "marketplace_archive") {
+      const path = name === "marketplace_archive"
+        ? "/marketplace/listings/" + encodeURIComponent(String(args.id ?? "")) + "/archive"
+        : "/marketplace/listings";
+      const { ok, body } = await apiFetch(path, name === "marketplace_browse"
+        ? undefined : { method: "POST", body: JSON.stringify(args) });
+      return textResult(body, !ok);
+    }
+
     if (name === "get_balance") {
       const q = args.asset ? `?asset=${encodeURIComponent(String(args.asset))}` : "";
       const { ok, body } = await apiFetch(`/mcp/balance${q}`);

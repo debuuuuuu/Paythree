@@ -1,3 +1,6 @@
+import { providerRouter } from "./marketplace/provider-router.js";
+import { jobsRouter } from "./marketplace/jobs-router.js";
+import { catalogRouter } from "./marketplace/catalog-router.js";
 import { recoveryRouter } from "./routes/recovery.js";
 import "./env.js";
 import cookieParser from "cookie-parser";
@@ -48,6 +51,9 @@ export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   app.use("/smart-account", smartAccountRouter);
   app.use("/history", historyRouter);
   app.use("/recovery", recoveryRouter);
+  app.use("/marketplace", catalogRouter);
+  app.use("/marketplace", providerRouter);
+  app.use("/marketplace", jobsRouter);
   app.use("/contacts", contactsRouter);
   app.use("/sessions", sessionsRouter);
   app.use("/policy", policyRouter);

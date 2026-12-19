@@ -25,6 +25,8 @@ model User {
   usageRecords  UsageRecord[]
   auditLogs     AuditLog[]
   recoveryPurchases RecoveryPurchase[]
+  marketplaceListings MarketplaceListing[]
+  marketplaceJobs MarketplaceJob[]
 }
 
 model Wallet {
@@ -118,6 +120,7 @@ model AiSession {
   policy       Policy?       @relation(fields: [policyId], references: [id])
   transactions Transaction[]
   recoveryPurchases RecoveryPurchase[]
+  marketplaceJobs MarketplaceJob[]
 
   @@index([userId, status])
 }
@@ -251,4 +254,61 @@ model RecoveryPurchase {
 
   @@unique([userId, sessionId, requestKey])
   @@index([userId, createdAt])
+}
+
+/// Provider-published catalog entries. Publishing does not authorize payment or execution.
+model MarketplaceListing {
+  id           String   @id @default(cuid())
+  providerId   String
+  requestKey   String
+  intentDigest String
+  title        String
+  description  String
+  endpointUrl  String
+  priceXlm     String
+  width        Int
+  height       Int
+  status       String   @default("ACTIVE")
+  verificationToken String?
+  verificationExpiresAt DateTime?
+  verifiedAt DateTime?
+  endpointProbeStartedAt DateTime?
+  endpointCheckedAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  provider User @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  jobs MarketplaceJob[]
+
+  @@unique([providerId, requestKey])
+  @@index([status, createdAt])
+}
+
+/// An unfunded agreement draft. Only a future escrow integration may fund it.
+model MarketplaceJob {
+  id             String   @id @default(cuid())
+  buyerId        String
+  sessionId      String
+  listingId      String
+  providerId     String
+  requestKey     String
+  intentDigest   String
+  brief          String
+  title          String
+  endpointUrl    String
+  priceXlm       String
+  maxAmountXlm   String
+  width          Int
+  height         Int
+  deadline       DateTime
+  status         String   @default("DRAFT")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  buyer   User               @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  session AiSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@unique([buyerId, sessionId, requestKey])
+  @@index([buyerId, createdAt])
 }

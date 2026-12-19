@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       "smart-account",
       "history",
       "recovery",
+      "marketplace",
       "contacts",
       "sessions",
       "policy",

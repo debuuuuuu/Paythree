@@ -94,7 +94,7 @@ export function Header() {
         >
           <Pay3Logo size={40} priority className="h-10 w-10" />
           <span className="hidden font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold tracking-tight sm:inline">
-            Pay3
+            Paythree
           </span>
         </Link>
 
@@ -105,7 +105,7 @@ export function Header() {
           aria-label="Main"
           data-nav-item
         >
-          {NAV_LINKS.map((link) =>
+          {NAV_LINKS.filter(link => !["Official X", "Contact Us"].includes(link.label)).map((link) =>
             link.external ? (
               <a
                 key={link.label}
@@ -167,7 +167,7 @@ export function Header() {
           aria-label="Mobile"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) =>
+            {NAV_LINKS.filter(link => !["Official X", "Contact Us"].includes(link.label)).map((link) =>
               link.external ? (
                 <a
                   key={link.label}

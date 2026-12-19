@@ -1,4 +1,5 @@
 import { Header } from "@/components/landing/Header";
+import { MarketplacePreview } from "@/components/landing/MarketplacePreview";
 import { Hero } from "@/components/landing/Hero";
 import { TechStack } from "@/components/landing/TechStack";
 import { FlowSection } from "@/components/landing/FlowSection";
@@ -16,6 +17,7 @@ export default function Home() {
           Top
         </div>
         <Hero />
+        <MarketplacePreview />
         <TechStack />
         <FlowSection />
         <StorySections />

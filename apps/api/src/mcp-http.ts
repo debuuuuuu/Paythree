@@ -10,6 +10,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import * as z from "zod/v4";
 import { recoveryService, type RecoveryService } from "./recovery-service.js";
+import { registerJobTools } from "./marketplace/jobs-tools.js";
+import { registerCatalogTools } from "./marketplace/catalog-tools.js";
 import { registerRecoveryTools } from "./recovery-tools.js";
 import {
   extractMcpToken,
@@ -206,6 +208,9 @@ function createPay3McpServer(ctx: McpSessionCtx, recovery: RecoveryService): Mcp
       return textResult(result.body, result.status >= 400);
     }
   );
+
+  registerCatalogTools(server, ctx);
+  registerJobTools(server, ctx);
 
   registerRecoveryTools(server, {
     start: input => recovery.start(ctx, input),

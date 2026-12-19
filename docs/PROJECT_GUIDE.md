@@ -25,6 +25,12 @@ copied commit history is retained.
 - The local recovery tests simulate settlement. They do not establish live
   Stellar settlement or compatibility with every x402 provider.
 
+## Marketplace catalog
+
+The [catalog](MARKETPLACE_CATALOG.md) supports provider-declared banner listings,
+MCP discovery and a read-only dashboard. [Job drafts](MARKETPLACE_JOBS.md)
+record agreed terms without executing work or settling funds.
+
 ## What is proposed
 
 The marketplace would add provider API listings, job agreements, delivery

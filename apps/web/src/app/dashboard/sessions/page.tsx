@@ -423,6 +423,30 @@ export default function SessionsPage() {
                 </span>
               </label>
 
+              <label className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-white"
+                  checked={rules.allowedActions.includes("marketplace_create_job")}
+                  onChange={e => setRules({ ...rules, allowedActions: e.target.checked
+                    ? [...new Set([...rules.allowedActions, "marketplace_create_job"])]
+                    : rules.allowedActions.filter(a => a !== "marketplace_create_job") })} />
+                <span>
+                  <span className="text-[14px] font-medium text-white/90">Allow marketplace drafts</span>
+                  <span className="mt-1 block text-[12px] text-white/40">Create and manage unfunded job drafts. This does not authorize spending.</span>
+                </span>
+              </label>
+
+              <label className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-white"
+                  checked={rules.allowedActions.includes("marketplace_publish")}
+                  onChange={e => setRules({ ...rules, allowedActions: e.target.checked
+                    ? [...new Set([...rules.allowedActions, "marketplace_publish"])]
+                    : rules.allowedActions.filter(a => a !== "marketplace_publish") })} />
+                <span>
+                  <span className="text-[14px] font-medium text-white/90">Allow marketplace publishing</span>
+                  <span className="mt-1 block text-[12px] text-white/40">Let this agent publish or archive your API listings. This does not authorize payments.</span>
+                </span>
+              </label>
+
               <div
                 className="flex items-start gap-3 rounded-xl border border-white/[0.05] bg-white/[0.01] p-4 opacity-60"
                 aria-disabled
