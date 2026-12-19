@@ -10,6 +10,14 @@ services, verify agreed deliverables, and release or refund escrowed funds.
 
 </div>
 
+## Start here
+
+- [Product direction](docs/PRODUCT_DIRECTION.md) records the current vision and decisions.
+- [Project guide](docs/PROJECT_GUIDE.md) explains the product, code layout and current status.
+- [Agent guidance](AGENTS.md) points coding assistants to the same context.
+- [Competitive landscape](docs/COMPETITIVE_LANDSCAPE.md) compares related products.
+- [Production readiness](docs/PRODUCTION_READINESS.md) covers launch gaps and MCP hosting.
+
 ## Project status
 
 | Capability | Status |

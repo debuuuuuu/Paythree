@@ -1,6 +1,6 @@
 # Database setup — Neon PostgreSQL
 
-Pay3 uses **[Neon](https://neon.tech)** (serverless Postgres, free tier, works with Prisma). This matches `maincontext.md` §33.
+Pay3 uses **[Neon](https://neon.tech)** (serverless Postgres, free tier, works with Prisma).
 
 ## 1. Create a Neon project (2 minutes)
 

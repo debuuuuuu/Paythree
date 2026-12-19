@@ -2,7 +2,7 @@
 
 > **Status:** Phase 9c+ **Zipper (Protocol 27 / CAP-71)** auth on the canary contract.  
 > **Rule:** Contract custody remains **opt-in canary only** until security review + migration gate. Default new users remain legacy G-account.  
-> **Spec source:** `maincontext.md` §11, §20, §45; [Zipper upgrade guide](https://stellar.org/blog/foundation-news/stellar-zipper-protocol-27-upgrade-guide).
+> **Historical validation:** Recheck network and contract assumptions before deployment. [Zipper upgrade guide](https://stellar.org/blog/foundation-news/stellar-zipper-protocol-27-upgrade-guide).
 
 ---
 

@@ -70,8 +70,8 @@ starts with `pay3_recovery_test`, and set `DIRECT_URL` to the same URL.
 After generating the client and preparing that database, run
 `node --import tsx apps/api/test/recovery-postgres.test.ts`.
 
-The existing API TypeScript build reports Stellar SDK type conflicts in
-`onchain-session.ts` and `swap-service.ts` on the base branch as well.
+The API and web TypeScript checks passed after aligning the Stellar SDK
+transaction builders. Re-run checks after changes.
 
 ## Local MCP-to-MCP recovery test
 

@@ -1,0 +1,8 @@
+---
+description: Paythree product and implementation context
+alwaysApply: true
+---
+
+Read AGENTS.md and docs/PROJECT_GUIDE.md for current capabilities, proposed
+marketplace features, code locations and local testing. Consult
+docs/SECURITY.md before changing payment or key-handling code.
