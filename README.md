@@ -48,6 +48,8 @@ Policy-gated AI finance via Model Context Protocol (MCP) without handing your pr
   ·
   <a href="docs/REBOUND_RECOVERY.md"><strong>Payment Recovery</strong></a>
   ·
+  <a href="docs/MARKETPLACE_README.md"><strong>Marketplace Vision</strong></a>
+  ·
   <a href="docs/STATUS_REPORT.md"><strong>Status Matrix</strong></a>
   ·
   <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a>
@@ -85,6 +87,14 @@ Policy-gated AI finance via Model Context Protocol (MCP) without handing your pr
 </details>
 
 ---
+
+## Project provenance
+
+Paythree builds on the existing [Pay3 repository](https://github.com/debuuuuuu/PAY3),
+including its payment controls and recovery pilot. The original commit history
+is retained. The verified marketplace is a proposed extension described in
+[Marketplace Vision](docs/MARKETPLACE_README.md). The escrow and verification
+flow is not implemented in this copy.
 
 ## What is Pay3?
 
@@ -581,6 +591,7 @@ and the [local browser test screenshot](docs/images/recovery-local-e2e.png).
 | [`docs/REVENUE_MODEL.md`](docs/REVENUE_MODEL.md) | Commercial Monetization Architecture, Pricing Tiers & Builder Infrastructure. |
 | [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md) | Unified MCP Tool Contract, Cursor/Claude Client Setup & Session Scoping Rules. |
 | [`docs/REBOUND_RECOVERY.md`](docs/REBOUND_RECOVERY.md) | Recoverable x402 purchases, local tests and production release guidance. |
+| [Marketplace Vision](docs/MARKETPLACE_README.md) | Proposed verified marketplace, payment flow and related projects. |
 | [`docs/STATUS_REPORT.md`](docs/STATUS_REPORT.md) | Plain-English Status Matrix & Honest Feature Verification Scorecard. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Strategic Three-Phase Evolution (Foundation Live → Multi-Chain Target → Ecosystem Future). |
 
