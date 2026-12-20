@@ -64,7 +64,7 @@ export const CURSOR_MCP_STEPS = [
 export const MCP_JSON_EXAMPLE = `{
   "mcpServers": {
     "pay3": {
-      "url": "https://pay3-api.vercel.app/mcp",
+      "url": "https://YOUR-PAYTHREE-API/mcp",
       "headers": {
         "Authorization": "Bearer pay3_PASTE_YOUR_TOKEN_HERE"
       }

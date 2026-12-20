@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { EXAMPLE_COMMANDS } from "@/lib/content";
 import { useSiteRevealed } from "./site-revealed";
 
-export function CommandTicker() {
+export function CommandTicker({ embedded = false }: { embedded?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const indexRef = useRef(0);
@@ -25,8 +25,8 @@ export function CommandTicker() {
       const cycle = () => {
         gsap.to(el, {
           opacity: 0,
-          y: -8,
-          duration: 0.35,
+          y: -6,
+          duration: 0.3,
           ease: "power2.in",
           onComplete: () => {
             indexRef.current = (indexRef.current + 1) % EXAMPLE_COMMANDS.length;
@@ -35,8 +35,8 @@ export function CommandTicker() {
             }
             gsap.fromTo(
               el,
-              { opacity: 0, y: 8 },
-              { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }
+              { opacity: 0, y: 6 },
+              { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }
             );
           },
         });
@@ -47,6 +47,26 @@ export function CommandTicker() {
     },
     { scope: containerRef, dependencies: [revealed] }
   );
+
+  if (embedded) {
+    return (
+      <div
+        ref={containerRef}
+        className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+      >
+        <span className="shrink-0 text-[12px] font-medium text-white/45">
+          Try
+        </span>
+        <p
+          ref={textRef}
+          aria-live="polite"
+          className="min-w-0 truncate font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/80"
+        >
+          {EXAMPLE_COMMANDS[0]}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div ref={containerRef} className="mt-8 pl-0 md:mt-10">

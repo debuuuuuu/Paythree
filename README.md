@@ -196,3 +196,8 @@ comparisons for Paythree's proposed Stellar-based experience.
 
 Paythree retains the history of its [Pay3 foundation](https://github.com/debuuuuuu/PAY3).
 Internal package names continue to use Pay3.
+
+
+## Release integration
+
+See [the release handoff](docs/RELEASE_HANDOFF.md) for hosting, configuration, test evidence and launch gates. The marketplace settlement flow is testnet only.

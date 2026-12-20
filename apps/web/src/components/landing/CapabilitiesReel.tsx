@@ -4,6 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { useRef, useState } from "react";
 import { FEATURE_BEATS } from "@/lib/content";
+import { SectionAtmosphere } from "./SectionAtmosphere";
 import { useSiteRevealed } from "./site-revealed";
 
 function CheckMark() {
@@ -160,11 +161,8 @@ export function CapabilitiesReel() {
   );
 
   return (
-    <div ref={wrapRef} id="features" className="section-dark">
-      <div
-        className="section-glow pointer-events-none absolute left-[18%] top-16 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.12),transparent)] blur-3xl"
-        aria-hidden
-      />
+    <div ref={wrapRef} className="relative overflow-hidden bg-[#050506] text-white">
+      <SectionAtmosphere glow="right" showRings />
 
       <div className="space-y-10 px-6 py-20 md:hidden">
         {FEATURE_BEATS.map((item, i) => (
@@ -183,9 +181,9 @@ export function CapabilitiesReel() {
 
       <div
         ref={pinRef}
-        className="hidden min-h-[100dvh] flex-col justify-center py-16 md:flex md:py-20"
+        className="relative hidden min-h-[100dvh] flex-col justify-center py-16 md:flex md:py-20"
       >
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-12 md:grid-cols-[1.15fr_0.85fr]">
+        <div className="mx-auto grid w-full max-w-[1440px] items-center gap-14 px-14 md:grid-cols-[1.1fr_0.9fr] xl:px-24">
           <div>
             <p className="text-[13px] font-medium text-white/45">How it works</p>
             <div ref={copyRef} className="min-h-[220px]">

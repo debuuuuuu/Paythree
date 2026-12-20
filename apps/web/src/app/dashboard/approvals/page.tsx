@@ -1,11 +1,18 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalView } from "@pay3/shared";
-import { ApprovalsHeader } from "@/components/dashboard/ApprovalsHeader";
+import { EmptyState } from "@/components/dashboard/EmptyState";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
+import { SegmentedTabs } from "@/components/dashboard/SegmentedTabs";
+import { EASE_EXPO } from "@/components/motion/motion-tokens";
 import { apiFetch } from "@/lib/api";
 import { stellarExpertTxUrl } from "@/lib/network";
 import { truncateKey } from "@/lib/wallet";
+
+type ApprovalTab = "pending" | "history";
 
 function secondsLeft(expiresAt: string, nowMs: number): number {
   return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - nowMs) / 1000));
@@ -25,44 +32,18 @@ function displayStatus(approval: ApprovalView, nowMs: number): string {
 }
 
 function statusTone(status: string) {
-  switch (status) {
-    case "approved":
-      return "text-emerald-400/85 border-emerald-400/20 bg-emerald-500/[0.08]";
-    case "rejected":
-      return "text-rose-300/85 border-rose-400/20 bg-rose-500/[0.08]";
-    case "expired":
-      return "text-white/40 border-white/10 bg-white/[0.03]";
-    case "pending":
-      return "text-amber-300/85 border-amber-400/20 bg-amber-500/[0.08]";
-    default:
-      return "text-white/45 border-white/10 bg-white/[0.03]";
-  }
+  if (status === "approved") return "status-pill--ok";
+  if (status === "rejected") return "status-pill--bad";
+  if (status === "pending") return "status-pill--warn";
+  return "status-pill--muted";
 }
 
-function EmptyBlock({ message }: { message: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-white/[0.1] bg-white/[0.02] px-4 py-8 text-center">
-      <p className="text-[13px] text-white/45">{message}</p>
-    </div>
-  );
-}
-
-function SectionLabel({ children, count }: { children: React.ReactNode; count?: number }) {
-  return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <p className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/38">
-        {children}
-      </p>
-      {count != null ? (
-        <span className="font-[family-name:var(--font-jetbrains-mono)] text-[10px] tabular-nums text-white/32">
-          {count}
-        </span>
-      ) : null}
-    </div>
-  );
+function formatLabel(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 export default function ApprovalsPage() {
+  const [tab, setTab] = useState<ApprovalTab>("pending");
   const [approvals, setApprovals] = useState<ApprovalView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -132,159 +113,168 @@ export default function ApprovalsPage() {
   });
 
   return (
-    <div data-dash-reveal className="approvals-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <ApprovalsHeader
-          pendingCount={loading ? null : pending.length}
-          historyCount={loading ? null : history.length}
-        />
+    <PageShell>
+      <PageHeader
+        eyebrow="Review queue"
+        title="Approvals"
+        description="Requests above your auto-approve threshold wait here until you sign off or let them expire."
+        stats={[
+          { label: "Pending", value: loading ? "—" : pending.length },
+          { label: "Resolved", value: loading ? "—" : history.length },
+        ]}
+      />
 
+      <div className="px-6 py-8 md:px-10">
         {error ? (
-          <p
-            className="border-b border-white/[0.07] px-6 py-3 text-[13px] text-red-400/90 md:px-10"
-            role="alert"
-          >
+          <p className="mb-5 text-[14px] text-rose-300" role="alert">
             {error}
           </p>
         ) : null}
 
-        <div className="grid lg:grid-cols-2">
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(245,158,11,0.06),transparent_55%)]"
-              aria-hidden
-            />
-            <div className="relative">
-              <SectionLabel count={pending.length}>Pending queue</SectionLabel>
+        <div className="mb-6">
+          <SegmentedTabs<ApprovalTab>
+            layoutId="approvals-tab"
+            ariaLabel="Approval views"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: "pending", label: "Pending", count: loading ? null : pending.length },
+              { id: "history", label: "Resolved", count: loading ? null : history.length },
+            ]}
+          />
+        </div>
 
+        <AnimatePresence mode="wait">
+          {tab === "pending" ? (
+            <motion.div
+              key="pending"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+            >
               {loading ? (
-                <p className="font-[family-name:var(--font-jetbrains-mono)] text-[11px] uppercase tracking-[0.12em] text-white/35">
-                  Loading…
-                </p>
+                <EmptyState title="Loading approvals…" />
               ) : pending.length === 0 ? (
-                <EmptyBlock message="No pending approvals." />
+                <EmptyState
+                  title="Nothing waiting for approval"
+                  description="When an AI session requests a spend above your approval threshold, it will appear here."
+                />
               ) : (
-                <ul className="space-y-2.5">
+                <ul className="space-y-3">
                   {pending.map((a) => {
                     const left = secondsLeft(a.expiresAt, nowMs);
                     const urgent = left <= 30;
                     return (
                       <li
                         key={a.id}
-                        className={`rounded-xl border px-3.5 py-3.5 transition-colors ${
-                          urgent
-                            ? "border-amber-400/25 bg-amber-500/[0.06]"
-                            : "border-white/[0.08] bg-white/[0.02]"
+                        className={`glass-panel flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between ${
+                          urgent ? "border-amber-400/35" : ""
                         }`}
                       >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0">
-                            <p className="font-[family-name:var(--font-space-grotesk)] text-[15px] font-semibold text-white/90">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <p className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold tabular-nums text-white">
                               {a.transaction?.amount} {a.transaction?.asset}
                             </p>
-                            <p className="mt-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-white/40">
-                              →{" "}
-                              {a.transaction?.recipient
-                                ? truncateKey(a.transaction.recipient)
-                                : "—"}
-                            </p>
-                            <p
-                              className={`mt-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.12em] ${
-                                urgent ? "text-amber-300/90" : "text-white/32"
-                              }`}
+                            <span
+                              className={`status-pill ${urgent ? "status-pill--warn" : "status-pill--muted"}`}
                             >
                               Expires in {formatCountdown(left)}
-                            </p>
+                            </span>
                           </div>
-                          <div className="flex shrink-0 gap-2">
-                            <button
-                              type="button"
-                              disabled={busyId === a.id || left === 0}
-                              onClick={() => approve(a.id)}
-                              className="rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-45"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === a.id || left === 0}
-                              onClick={() => reject(a.id)}
-                              className="rounded-full border border-white/12 px-4 py-2 text-[12px] text-white/65 transition-colors hover:border-white/25 hover:text-white/90 disabled:opacity-45"
-                            >
-                              Reject
-                            </button>
-                          </div>
+                          <p className="mt-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/60">
+                            →{" "}
+                            {a.transaction?.recipient
+                              ? truncateKey(a.transaction.recipient)
+                              : "—"}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={busyId === a.id || left === 0}
+                            onClick={() => approve(a.id)}
+                            className="btn-primary-sm"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === a.id || left === 0}
+                            onClick={() => reject(a.id)}
+                            className="btn-ghost-sm"
+                          >
+                            Reject
+                          </button>
                         </div>
                       </li>
                     );
                   })}
                 </ul>
               )}
-            </div>
-          </div>
-
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <SectionLabel count={history.length}>Approval history</SectionLabel>
-
-            {loading ? (
-              <p className="font-[family-name:var(--font-jetbrains-mono)] text-[11px] uppercase tracking-[0.12em] text-white/35">
-                Loading…
-              </p>
-            ) : history.length === 0 ? (
-              <EmptyBlock message="No resolved approvals yet." />
-            ) : (
-              <div className="session-list-scroll max-h-[24rem] rounded-lg border border-white/[0.07] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                <ul className="divide-y divide-white/[0.06]">
+            </motion.div>
+          ) : (
+            <motion.div
+              key="history"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+            >
+              {loading ? (
+                <EmptyState title="Loading approval history…" />
+              ) : history.length === 0 ? (
+                <EmptyState
+                  title="No resolved approvals yet"
+                  description="Approved, rejected, and expired requests will be archived here."
+                />
+              ) : (
+                <ul className="space-y-3">
                   {history.map((a) => {
                     const status = displayStatus(a, nowMs);
                     return (
                       <li
                         key={a.id}
-                        className="px-3 py-3 transition-colors hover:bg-white/[0.02]"
+                        className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-semibold text-white/88">
-                                {a.transaction?.amount ?? "—"}{" "}
-                                {a.transaction?.asset ?? ""}
-                              </p>
-                              <span
-                                className={`rounded-full border px-1.5 py-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[8px] uppercase tracking-[0.1em] ${statusTone(status)}`}
-                              >
-                                {status}
-                              </span>
-                            </div>
-                            <p className="mt-1 font-[family-name:var(--font-jetbrains-mono)] text-[9px] text-white/35">
-                              {a.transaction?.recipient
-                                ? `→ ${truncateKey(a.transaction.recipient)} · `
-                                : ""}
-                              {new Date(a.createdAt).toLocaleString()}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <p className="font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold tabular-nums text-white">
+                              {a.transaction?.amount ?? "—"}{" "}
+                              {a.transaction?.asset ?? ""}
                             </p>
+                            <span className={`status-pill ${statusTone(status)}`}>
+                              {formatLabel(status)}
+                            </span>
                           </div>
-                          {a.transaction?.stellarTransactionHash ? (
-                            <a
-                              href={stellarExpertTxUrl(a.transaction.stellarTransactionHash)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="shrink-0 font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-cyan-400/75 underline-offset-2 hover:text-cyan-300/90 hover:underline"
-                            >
-                              {truncateKey(a.transaction.stellarTransactionHash)}
-                            </a>
-                          ) : null}
+                          <p className="mt-1.5 text-[13px] text-white/55">
+                            {a.transaction?.recipient
+                              ? `→ ${truncateKey(a.transaction.recipient)} · `
+                              : ""}
+                            {new Date(a.createdAt).toLocaleString()}
+                          </p>
                         </div>
+                        {a.transaction?.stellarTransactionHash ? (
+                          <a
+                            href={stellarExpertTxUrl(a.transaction.stellarTransactionHash)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-ghost-sm font-[family-name:var(--font-jetbrains-mono)] text-[12px]"
+                          >
+                            {truncateKey(a.transaction.stellarTransactionHash)} ↗
+                          </a>
+                        ) : null}
                       </li>
                     );
                   })}
                 </ul>
-              </div>
-            )}
-          </div>
-        </div>
-      </article>
-    </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </PageShell>
   );
 }

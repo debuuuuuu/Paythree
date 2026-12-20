@@ -1,46 +1,186 @@
 "use client";
 
 import Link from "next/link";
+import { useGSAP } from "@gsap/react";
+import { gsap } from "@/lib/gsap";
+import { useRef, useState } from "react";
+import {
+  HeroFlowCard,
+  type ActiveStage,
+  type ScenarioId,
+} from "./HeroFlowCard";
+import { HeroBackdrop } from "./HeroBackdrop";
+import { PixelField } from "./PixelField";
+import { useSiteRevealed } from "./site-revealed";
 
-const steps = [
-  { title: "Set a budget", description: "Choose the limits for an agent session." },
-  { title: "Connect your agent", description: "Give it scoped access through MCP." },
-  { title: "Track payments", description: "Review policy decisions and payment history." },
+const CAPABILITIES = [
+  "MCP Native",
+  "Stellar Testnet",
+  "Session Keys",
+  "Durable Recovery",
 ];
 
 export function Hero() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const revealed = useSiteRevealed();
+  const [scenarioId, setScenarioId] = useState<ScenarioId>("auto");
+  const [activeStage, setActiveStage] = useState<ActiveStage>(2);
+
+  useGSAP(
+    () => {
+      if (!revealed) return;
+
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const ease = "power3.out";
+      const tl = gsap.timeline({
+        defaults: { ease, duration: reduced ? 0.2 : 0.7 },
+        delay: 0.05,
+      });
+
+      tl.from("[data-hero-eyebrow]", { y: reduced ? 0 : 14, opacity: 0, immediateRender: false })
+        .from(
+          "[data-hero-line]",
+          {
+            y: reduced ? 0 : 48,
+            opacity: 0,
+            duration: reduced ? 0.2 : 0.85,
+            stagger: reduced ? 0 : 0.07,
+            immediateRender: false,
+          },
+          "-=0.35"
+        )
+        .from("[data-hero-body]", { y: reduced ? 0 : 18, opacity: 0, immediateRender: false }, "-=0.45")
+        .from("[data-hero-cta]", { y: reduced ? 0 : 12, opacity: 0, immediateRender: false }, "-=0.35");
+
+      if (reduced) {
+        gsap.from("[data-hero-visual]", { opacity: 0, duration: 0.2, immediateRender: false });
+      } else {
+        gsap.from("[data-hero-visual]", {
+          y: 22,
+          scale: 0.96,
+          opacity: 0,
+          duration: 0.85,
+          ease: "power3.out",
+          immediateRender: false,
+          delay: 0.2,
+        });
+      }
+    },
+    { scope: sectionRef, dependencies: [revealed] }
+  );
+
+  const stageLines: { label: string; stage: ActiveStage }[] = [
+    { label: "Delegate.", stage: 0 },
+    { label: "Validate.", stage: 1 },
+    { label: "Execute.", stage: 2 },
+  ];
+
+  const bridgeColor =
+    scenarioId === "ask"
+      ? "via-amber-300/45"
+      : scenarioId === "blocked"
+        ? "via-rose-400/45"
+        : "via-emerald-400/45";
+
   return (
-    <section className="relative overflow-hidden bg-[#090a0d]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_42%,rgba(45,212,191,0.08),transparent_52%)]" aria-hidden />
-      <div className="relative mx-auto grid min-h-[min(720px,85dvh)] max-w-6xl items-center gap-12 px-6 pb-16 pt-32 md:grid-cols-[1.15fr_0.85fr] md:gap-16 md:px-8 md:pb-20">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-teal-300">Paythree · Stellar</p>
-          <h1 className="mt-5 max-w-xl font-display text-[clamp(2.8rem,6vw,5rem)] font-semibold leading-[1.03] tracking-[-0.045em] text-white">
-            Payments for AI agents.
-          </h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-white/65 sm:text-lg sm:leading-8">
-            Set spending limits, connect your agent and track its payments from one dashboard.
+    <section
+      ref={sectionRef}
+      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#050506]"
+    >
+      <PixelField />
+      <HeroBackdrop scenarioId={scenarioId} />
+
+      {/* Main hero grid */}
+      <div className="relative mx-auto grid w-full max-w-[1440px] flex-1 items-center gap-12 px-6 pb-12 pt-32 md:grid-cols-[1.06fr_0.94fr] md:gap-12 md:px-14 md:pt-36 xl:px-24">
+        <div className="z-10 max-w-xl">
+          <p
+            data-hero-eyebrow
+            className="mb-6 flex flex-wrap items-center gap-2.5 text-[13px] font-medium text-white/55"
+          >
+            <span>AI payments on Stellar</span>
+            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-0.5 text-[12px] font-medium text-white/85">
+              Testnet
+            </span>
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/dashboard?connect=freighter" className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4">
-              Open dashboard
-            </Link>
-            <Link href="/marketplace" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/20 px-6 text-sm font-medium text-white hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-4">
+
+          <h1 className="font-display text-[clamp(3.25rem,9vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.045em]">
+            {stageLines.map(({ label, stage }) => {
+              const isHighlighted = activeStage === stage;
+              return (
+                <span
+                  key={label}
+                  data-hero-line
+                  className={`flex items-center gap-4 transition-colors duration-500 ${
+                    stage === 2
+                      ? "bg-gradient-to-b from-white via-white to-white/55 bg-clip-text text-transparent"
+                      : isHighlighted
+                        ? "text-white"
+                        : "text-white/88"
+                  }`}
+                >
+                  <span>{label}</span>
+                  {/* Subtle hairline indicator that links headline word to active card step */}
+                  <span
+                    className={`hidden h-px transition-all duration-500 lg:block ${
+                      isHighlighted
+                        ? "w-14 bg-gradient-to-r from-white/55 to-transparent opacity-100"
+                        : "w-6 bg-white/15 opacity-40"
+                    }`}
+                    aria-hidden
+                  />
+                </span>
+              );
+            })}
+          </h1>
+
+          <p
+            data-hero-body
+            className="mt-7 max-w-md text-[17px] leading-[1.5] text-white/60 md:text-[19px]"
+          >
+            Let AI spend from a funded jar — never your main Freighter wallet.
+            Policies decide what runs, what asks, and what gets blocked.
+          </p>
+
+          <div data-hero-cta className="mt-9 flex flex-wrap items-center gap-3">
+            <a href="/dashboard?connect=freighter" className="btn-primary">
+              Get Started
+            </a>
+            <Link href="/marketplace" className="btn-ghost">
               Explore Agent Services
             </Link>
+            <a href="#how-it-works" className="btn-ghost">
+              How it works
+            </a>
           </div>
         </div>
-        <div className="rounded-3xl border border-white/10 bg-[#13161b] p-6 sm:p-8">
-          <p className="text-xs font-medium uppercase tracking-[0.15em] text-white/50">How it works</p>
-          <ol className="mt-6 divide-y divide-white/10">
-            {steps.map((step, i) => <li key={step.title} className="flex gap-4 py-5 first:pt-0 last:pb-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-300/10 text-sm font-medium text-teal-300">{i + 1}</span>
-              <div>
-                <h2 className="font-medium text-white">{step.title}</h2>
-                <p className="mt-1 text-sm leading-6 text-white/60">{step.description}</p>
-              </div>
-            </li>)}
-          </ol>
+
+        {/* Visual bridge connecting left headline to the live simulator card */}
+        <div
+          className={`pointer-events-none absolute left-[48%] top-1/2 hidden h-px w-[8%] -translate-y-1/2 bg-gradient-to-r from-transparent ${bridgeColor} to-white/25 transition-colors duration-500 lg:block`}
+          aria-hidden
+        />
+
+        <div
+          data-hero-visual
+          className="relative z-10 w-full will-change-transform md:max-w-[468px] md:justify-self-end"
+        >
+          <HeroFlowCard
+            scenarioId={scenarioId}
+            onScenarioChange={setScenarioId}
+            onStageChange={setActiveStage}
+          />
+        </div>
+      </div>
+
+      {/* Grounding capability hairline strip (replaces noisy watermark) */}
+      <div className="relative z-10 border-t border-white/[0.08]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-5 text-[13px] text-white/45 md:px-14 xl:px-24">
+          {CAPABILITIES.map((item) => (
+            <span key={item} className="inline-flex items-center gap-2.5">
+              <span className="h-1 w-1 rounded-full bg-white/30" aria-hidden />
+              {item}
+            </span>
+          ))}
         </div>
       </div>
     </section>

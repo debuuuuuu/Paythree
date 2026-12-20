@@ -1,31 +1,25 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import type { ContactView } from "@pay3/shared";
 import { ContactList } from "@/components/dashboard/ContactList";
-import { ContactsHeader } from "@/components/dashboard/ContactsHeader";
-import {
-  ResolverSwitchboard,
-  type ResolverPipelineState,
-} from "@/components/dashboard/ResolverSwitchboard";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
 import { ResolveResultBox } from "@/components/dashboard/ResolveResultBox";
+import { SegmentedTabs } from "@/components/dashboard/SegmentedTabs";
+import { EASE_EXPO } from "@/components/motion/motion-tokens";
 import { apiFetch } from "@/lib/api";
 
-const inputClass =
-  "mt-1.5 w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-[14px] text-white outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-white/25 focus:border-white/25 focus:bg-black/50 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]";
-
-const primaryBtn =
-  "inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-[13px] font-medium text-black transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-45";
+type ContactToolTab = "add" | "resolve";
 
 export default function ContactsPage() {
   const [contacts, setContacts] = useState<ContactView[]>([]);
+  const [toolTab, setToolTab] = useState<ContactToolTab>("add");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [resolveInput, setResolveInput] = useState("");
   const [resolveResult, setResolveResult] = useState<string | null>(null);
-  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
-  const [matchedContactId, setMatchedContactId] = useState<string | null>(null);
-  const [boardState, setBoardState] = useState<ResolverPipelineState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,10 +38,7 @@ export default function ContactsPage() {
   }, [refresh]);
 
   useEffect(() => {
-    setBoardState("idle");
-    setResolvedAddress(null);
     setResolveResult(null);
-    setMatchedContactId(null);
   }, [resolveInput]);
 
   async function handleAdd(e: React.FormEvent) {
@@ -107,10 +98,7 @@ export default function ContactsPage() {
   async function handleResolve(e: React.FormEvent) {
     e.preventDefault();
     setResolveResult(null);
-    setResolvedAddress(null);
-    setMatchedContactId(null);
     setError(null);
-    setBoardState("scanning");
 
     try {
       const result = await apiFetch<{
@@ -126,170 +114,139 @@ export default function ContactsPage() {
         ? `${result.contact.name} → ${result.stellarAddress}`
         : result.stellarAddress;
       setResolveResult(`${result.kind}: ${label}`);
-      setResolvedAddress(result.stellarAddress);
-      setMatchedContactId(result.contact?.id ?? null);
-      setBoardState("pass");
     } catch (err) {
       setResolveResult(null);
-      setResolvedAddress(null);
-      setMatchedContactId(null);
-      setBoardState("block");
       setError(err instanceof Error ? err.message : "Resolve failed");
-      window.setTimeout(() => setBoardState("idle"), 2200);
     }
   }
 
   return (
-    <div data-dash-reveal className="contacts-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <ContactsHeader savedCount={loading ? null : contacts.length} />
+    <PageShell>
+      <PageHeader
+        eyebrow="Directory"
+        title="Contacts"
+        description="Verified recipients your AI sessions can resolve by name instead of raw addresses."
+        stats={[{ label: "Saved", value: loading ? "—" : contacts.length }]}
+      />
 
-        <div className="grid lg:grid-cols-[1.05fr_1.15fr]">
-          {/* Left — switchboard + saved list (like jar + balances) */}
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(168,85,247,0.06),transparent_55%)]"
-              aria-hidden
+      <div className="grid gap-8 px-6 py-8 md:px-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
+        <section className="glass-panel rounded-[24px] p-6 md:p-7">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-[family-name:var(--font-space-grotesk)] text-[18px] font-semibold text-white">
+              Saved contacts
+            </h2>
+            {!loading ? (
+              <span className="text-[13px] tabular-nums text-white/50">
+                {contacts.length}
+              </span>
+            ) : null}
+          </div>
+          <ContactList
+            panel
+            contacts={contacts}
+            loading={loading}
+            onDelete={handleDelete}
+            onUpdate={handleUpdate}
+          />
+        </section>
+
+        <section className="glass-panel rounded-[24px] p-6 md:p-7">
+          <div className="mb-6">
+            <SegmentedTabs<ContactToolTab>
+              layoutId="contacts-tool-tab"
+              ariaLabel="Contact actions"
+              value={toolTab}
+              onChange={setToolTab}
+              tabs={[
+                { id: "add", label: "Add contact" },
+                { id: "resolve", label: "Test resolver" },
+              ]}
             />
-            <div className="relative">
-              <ResolverSwitchboard
-                state={boardState}
-                query={resolveInput}
-                output={resolvedAddress}
-                contacts={contacts}
-                matchedContactId={matchedContactId}
-                hero
-              />
-
-              <div className="mt-6 border-t border-white/[0.07] pt-4">
-                <div
-                  className="mb-3 flex items-center gap-1"
-                  role="tablist"
-                  aria-label="Contact views"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected
-                    className="relative px-2 py-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/75"
-                  >
-                    Saved contacts
-                    {!loading && contacts.length > 0 ? (
-                      <span className="ml-1.5 text-white/35">
-                        {contacts.length}
-                      </span>
-                    ) : null}
-                    <span
-                      className="absolute inset-x-2 -bottom-1 h-px bg-white/45"
-                      aria-hidden
-                    />
-                  </button>
-                </div>
-
-                <ContactList
-                  panel
-                  contacts={contacts}
-                  loading={loading}
-                  onDelete={handleDelete}
-                  onUpdate={handleUpdate}
-                />
-              </div>
-            </div>
           </div>
 
-          {/* Right — add + resolve (like fund the jar) */}
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <form onSubmit={handleAdd} className="space-y-4">
-              <div>
-                <h2 className="font-[family-name:var(--font-space-grotesk)] text-xl font-semibold tracking-[-0.02em]">
-                  Add contact
-                </h2>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-white/40">
-                  Verified only — AI will use this exact mapping.
+          <AnimatePresence mode="wait">
+            {toolTab === "add" ? (
+              <motion.form
+                key="add"
+                onSubmit={handleAdd}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: EASE_EXPO }}
+                className="space-y-4"
+              >
+                <p className="text-[14px] text-white/60">
+                  Only verified contacts are matched by name during transfers.
                 </p>
-              </div>
 
-              <label className="block">
-                <span className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/28">
+                <label className="field-label">
                   Name
-                </span>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Alex"
-                  required
-                  className={inputClass}
-                />
-              </label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Alex"
+                    required
+                    className="field-input"
+                  />
+                </label>
 
-              <label className="block">
-                <span className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/28">
+                <label className="field-label">
                   Stellar address
-                </span>
-                <input
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="G…"
-                  required
-                  className={`${inputClass} font-[family-name:var(--font-jetbrains-mono)] text-[12px]`}
-                />
-              </label>
+                  <input
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="G…"
+                    required
+                    className="field-input font-[family-name:var(--font-jetbrains-mono)] text-[13px]"
+                  />
+                </label>
 
-              <button type="submit" disabled={saving} className={primaryBtn}>
-                {saving ? "Saving…" : "Save contact"}
-              </button>
-            </form>
-
-            <form
-              onSubmit={handleResolve}
-              className="mt-8 space-y-4 border-t border-white/[0.07] pt-8"
-            >
-              <div>
-                <h2 className="font-[family-name:var(--font-space-grotesk)] text-xl font-semibold tracking-[-0.02em]">
-                  Test resolver
-                </h2>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-white/40">
-                  Same logic MCP payments use — name or G-address.
+                <button type="submit" disabled={saving} className="btn-primary-sm">
+                  {saving ? "Saving…" : "Save contact"}
+                </button>
+              </motion.form>
+            ) : (
+              <motion.form
+                key="resolve"
+                onSubmit={handleResolve}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: EASE_EXPO }}
+                className="space-y-4"
+              >
+                <p className="text-[14px] text-white/60">
+                  Preview how MCP payments resolve a saved name or G-address.
                 </p>
-              </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <label className="block min-w-0 flex-1">
-                  <span className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/28">
-                    Recipient
-                  </span>
+                <label className="field-label">
+                  Recipient
                   <input
                     value={resolveInput}
                     onChange={(e) => setResolveInput(e.target.value)}
                     placeholder="Alex or G…"
-                    className={inputClass}
+                    className="field-input"
                   />
                 </label>
-                <button type="submit" className={`${primaryBtn} shrink-0`}>
+
+                <button type="submit" className="btn-primary-sm">
                   Resolve
                 </button>
-              </div>
 
-              {resolveResult ? (
-                <ResolveResultBox result={resolveResult} />
-              ) : (
-                <p className="text-[12px] text-white/28">
-                  No resolve yet — try a saved name.
-                </p>
-              )}
-            </form>
+                {resolveResult ? (
+                  <ResolveResultBox result={resolveResult} />
+                ) : null}
+              </motion.form>
+            )}
+          </AnimatePresence>
 
-            {error ? (
-              <p className="mt-4 text-[13px] text-red-400/90" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </article>
-    </div>
+          {error ? (
+            <p className="mt-4 text-[13px] text-rose-300" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </section>
+      </div>
+    </PageShell>
   );
 }

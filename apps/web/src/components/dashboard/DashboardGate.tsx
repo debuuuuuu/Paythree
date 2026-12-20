@@ -25,9 +25,7 @@ function DashboardLoading() {
   return (
     <DashboardShell>
       <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="font-[family-name:var(--font-jetbrains-mono)] text-[11px] uppercase tracking-[0.14em] text-white/35">
-          Loading…
-        </p>
+        <p className="text-[14px] text-white/55">Loading…</p>
       </div>
     </DashboardShell>
   );
@@ -95,7 +93,7 @@ function DashboardGateInner({ children }: DashboardGateProps) {
   if (!publicKey) {
     return (
       <DashboardShell>
-        <div className="py-6 md:py-10">
+        <div className="flex min-h-[calc(100dvh-10rem)] items-center justify-center py-8">
           <ConnectWallet
             onConnected={setPublicKey}
             autoConnectFreighter={autoConnectFreighter}

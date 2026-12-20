@@ -27,19 +27,25 @@ export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   const app = express();
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
 
+  const mcpOrigins = new Set(
+    (process.env.MCP_ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean)
+  );
+  // Reject unexpected browser origins before handling requests. Non-browser
+  // MCP clients commonly omit Origin and still require a Bearer token.
+  app.use((req, res, next) => {
+    const origin = req.get("Origin");
+    const isMcp = req.path === "/mcp" || req.path.startsWith("/mcp/");
+    if (origin && origin !== webOrigin && !(isMcp && mcpOrigins.has(origin))) {
+      res.status(403).json({ error: "Origin not allowed" });
+      return;
+    }
+    next();
+  });
   app.use(
     cors({
-      // ponytail: hosted MCP clients (Cursor/Claude) may omit Origin or use other hosts;
-      // tools stay Bearer-gated. Tighten allowlist if abuse appears.
-      origin: (origin, cb) => {
-        if (!origin || origin === webOrigin) {
-          cb(null, true);
-          return;
-        }
-        cb(null, true);
-      },
+      origin: true,
       credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Last-Event-ID"],
+      allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Last-Event-ID", "MCP-Protocol-Version"],
       exposedHeaders: ["Mcp-Session-Id"],
     })
   );

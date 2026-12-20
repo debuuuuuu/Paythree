@@ -1,29 +1,15 @@
-# Pay3 API — deploy to Railway / Render / Fly
 FROM node:22-bookworm-slim AS base
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-
-FROM base AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-COPY apps/api/package.json apps/api/
-COPY packages/database/package.json packages/database/
-COPY packages/shared/package.json packages/shared/
-COPY packages/stellar/package.json packages/stellar/
-COPY packages/recipient-resolver/package.json packages/recipient-resolver/
-COPY packages/session-manager/package.json packages/session-manager/
-COPY packages/policy-engine/package.json packages/policy-engine/
-COPY packages/transaction-engine/package.json packages/transaction-engine/
-RUN npm install --omit=dev=false
 
-FROM deps AS build
+FROM base AS build
 COPY . .
-RUN npm run db:generate && npm run build:api
+RUN npm ci --no-audit --no-fund && npm run db:generate && npm run build:api
 
 FROM base AS runner
-WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=build /app /app
+COPY --from=build --chown=node:node /app /app
+USER node
 EXPOSE 4000
 CMD ["npm", "run", "start:api"]

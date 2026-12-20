@@ -135,9 +135,9 @@ export function Header() {
           <Link
             href="/dashboard?connect=freighter"
             data-nav-item
-            className="btn-primary relative z-[60] hidden sm:inline-flex"
+            className="btn-ghost-sm relative z-[60] hidden sm:inline-flex"
           >
-            Get Started
+            Launch App
           </Link>
           <button
             type="button"
@@ -196,7 +196,7 @@ export function Header() {
               className="btn-primary mt-3 w-full text-sm"
               onClick={() => setMenuOpen(false)}
             >
-              Get Started
+              Launch App
             </Link>
           </div>
         </nav>

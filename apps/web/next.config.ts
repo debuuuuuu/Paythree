@@ -1,11 +1,10 @@
 import type { NextConfig } from "next";
 
 // ponytail: Vercel build must not fall back to localhost if API_PROXY_ORIGIN missing
-const apiOrigin =
-  process.env.API_PROXY_ORIGIN ??
-  (process.env.VERCEL
-    ? "https://pay3-api.vercel.app"
-    : "http://localhost:4000");
+if (process.env.VERCEL && !process.env.API_PROXY_ORIGIN) {
+  throw new Error("API_PROXY_ORIGIN must point to the Paythree API on Vercel");
+}
+const apiOrigin = process.env.API_PROXY_ORIGIN ?? "http://localhost:4000";
 
 // Only proxy Pay3 API routes — ignore browser-extension /api/ext/* noise.
 const nextConfig: NextConfig = {
