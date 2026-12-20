@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
-    "worker:settlement": "node dist/marketplace/settlement-worker.js",
+    "start": "tsx dist/index.js",
+    "worker:settlement": "tsx dist/marketplace/settlement-worker.js",
     "dev:worker:settlement": "tsx src/marketplace/settlement-worker.ts",
     "smoke:qr": "tsx src/qr-login-selfcheck.ts"
   },
@@ -25,14 +25,14 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "tsx": "^4.20.5"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.9",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^26.1.1",
-    "tsx": "^4.20.5",
     "typescript": "^6.0.3"
   }
 }
