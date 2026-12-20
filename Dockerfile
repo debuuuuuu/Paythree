@@ -1,5 +1,10 @@
 # Pay3 API — deploy to Railway / Render / Fly
-FROM node:22-bookworm-slim AS deps
+FROM node:22-bookworm-slim AS base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
@@ -16,7 +21,7 @@ FROM deps AS build
 COPY . .
 RUN npm run db:generate && npm run build:api
 
-FROM node:22-bookworm-slim AS runner
+FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app /app
