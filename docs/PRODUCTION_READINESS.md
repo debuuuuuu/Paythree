@@ -4,7 +4,7 @@
 
 Paythree contains a hosted Streamable HTTP MCP handler at `/mcp` inside the
 Express API. It authenticates bearer-token sessions and exposes the existing
-payment and recovery tools. The marketplace and escrow are proposed. The
+payment and recovery tools. A separate testnet marketplace settlement flow is available when configured. See [testnet settlement](TESTNET_SETTLEMENT.md). The
 local recovery tests use simulated settlement. This repository has not been
 shown to be ready for public, real-funds use.
 
@@ -16,7 +16,7 @@ shown to be ready for public, real-funds use.
 2. Validate payment limits, recipient binding, idempotency and concurrent
    spending under failures. Verify real Testnet settlement with an explicitly
    authorized account and a compatible provider.
-3. Build the marketplace job lifecycle and a separate escrow contract.
+3. Harden the testnet marketplace job lifecycle and separate escrow contract.
    Define who verifies evidence, who can release or refund, deadlines,
    dispute authority and delivery access. Review and test the contract before
    handling real funds.

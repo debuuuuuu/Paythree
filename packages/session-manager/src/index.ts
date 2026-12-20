@@ -109,7 +109,7 @@ export function permissionSummary(input: SessionCreateInput): {
     execute_swap: "Execute DeFi swaps (Soroswap)",
     x402_fetch: "Pay for x402 API calls (micropayments)",
     marketplace_publish: "Publish and archive marketplace listings",
-    marketplace_create_job: "Create and manage unfunded marketplace drafts",
+    marketplace_create_job: "Create marketplace jobs for wallet-approved testnet funding",
     blend_supply: "Supply to Blend (coming soon)",
   };
   const allowed = input.rules.allowedActions.map(

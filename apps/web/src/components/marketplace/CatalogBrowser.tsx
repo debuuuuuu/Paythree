@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { DraftForm } from "./DraftForm";
 
 type Listing = {
   id: string; title: string; description: string; endpointUrl: string; verifiedAt?: string | null; endpointCheckedAt?: string | null; priceXlm: string; width: number; height: number;
@@ -80,6 +81,10 @@ export function CatalogBrowser() {
               <p className="mt-2 break-all leading-6 text-white/60">Endpoint · {item.endpointUrl}</p>
               <p className="mt-2 text-xs text-white/45">{item.verifiedAt ? "Domain ownership verified" : "Domain ownership unverified"} · {item.endpointCheckedAt ? "HTTPS check passed" : "HTTPS check pending"}</p>
             </details>
+            {item.verifiedAt && item.endpointCheckedAt && <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-teal-300">Create job draft</summary>
+              <DraftForm listingId={item.id} price={item.priceXlm} />
+            </details>}
           </li>
         ))}
       </ul>

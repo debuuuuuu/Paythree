@@ -431,7 +431,7 @@ export default function SessionsPage() {
                     : rules.allowedActions.filter(a => a !== "marketplace_create_job") })} />
                 <span>
                   <span className="text-[14px] font-medium text-white/90">Allow marketplace drafts</span>
-                  <span className="mt-1 block text-[12px] text-white/40">Create and manage unfunded job drafts. This does not authorize spending.</span>
+                  <span className="mt-1 block text-[12px] text-white/40">Create job drafts. Testnet funding still requires a linked wallet signature.</span>
                 </span>
               </label>
 

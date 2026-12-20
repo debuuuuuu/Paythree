@@ -30,12 +30,14 @@ const store: JobStore = {
     return prisma.marketplaceJob.findFirst({ where: { id, buyerId: scope.userId, sessionId: scope.sessionId } });
   },
   async cancel(scope, id) {
-    const result = await prisma.marketplaceJob.updateMany({
-      where: { id, buyerId: scope.userId, sessionId: scope.sessionId, status: { in: ["DRAFT", "CANCELLED"] } },
-      data: { status: "CANCELLED" },
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "MarketplaceJob" WHERE "id" = ${id} FOR UPDATE`;
+      const row = await tx.marketplaceJob.findFirst({
+        where: { id, buyerId: scope.userId, sessionId: scope.sessionId }, include: { settlement: true },
+      });
+      if (!row || row.settlement || !["DRAFT", "CANCELLED"].includes(row.status)) return null;
+      return tx.marketplaceJob.update({ where: { id }, data: { status: "CANCELLED" } });
     });
-    if (!result.count) return null;
-    return store.find(scope, id);
   },
 };
 export const jobs = createJobs(store);

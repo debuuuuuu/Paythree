@@ -13,7 +13,7 @@ about what works.
 - [Recovery](docs/REBOUND_RECOVERY.md) explains the implemented x402 pilot and
   its local tests.
 - [Marketplace vision](docs/MARKETPLACE_README.md) describes proposed escrow,
-  verification and refunds. Those features are not implemented.
+  verification and refunds. See [testnet settlement](docs/TESTNET_SETTLEMENT.md) for the implemented flow and its limits.
 - [Security](docs/SECURITY.md) describes key handling and payment boundaries.
 - Read [technical validation](docs/TECHNICAL_VALIDATION.md) before modifying
   the Soroban smart account contract.

@@ -308,7 +308,46 @@ model MarketplaceJob {
   buyer   User               @relation(fields: [buyerId], references: [id], onDelete: Cascade)
   session AiSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  settlement MarketplaceSettlement?
+  settlementAttempts MarketplaceSettlementAttempt[]
 
   @@unique([buyerId, sessionId, requestKey])
   @@index([buyerId, createdAt])
+}
+
+/// Testnet escrow binding. Parties and terms are frozen before funding.
+model MarketplaceSettlement {
+  jobId        String   @id
+  buyerWallet  String
+  sellerWallet String
+  contractId   String
+  termsHash    String
+  evidenceHash String?
+  evidencePng  Bytes?
+  evidenceSource String?
+  executionState String @default("IDLE")
+  executionHttpStatus Int?
+  executionAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  job MarketplaceJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+}
+
+model MarketplaceSettlementAttempt {
+  id          String   @id @default(cuid())
+  jobId       String
+  action      String
+  activeKey   String?  @unique
+  txHash      String   @unique
+  unsignedXdr String
+  expiresAt   DateTime
+  state       String   @default("PREPARED")
+  operator    Boolean  @default(false)
+  operatorKey String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  job MarketplaceJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+
+  @@index([jobId, createdAt])
 }

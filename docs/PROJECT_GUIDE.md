@@ -82,3 +82,7 @@ for details and [MCP setup](MCP_SETUP.md) for client configuration.
 
 Never commit real environment files, credentials or wallet keys. Review
 [Security](SECURITY.md) before changing payment or authentication behavior.
+
+## Testnet settlement
+
+See [testnet settlement](TESTNET_SETTLEMENT.md) for wallet-approved escrow, provider execution, evidence review, the refund worker and remaining launch blockers.

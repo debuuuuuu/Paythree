@@ -53,3 +53,7 @@ The PostgreSQL test described in [the catalog guide](MARKETPLACE_CATALOG.md)
 also exercises draft creation, concurrent retries, price limits and MCP
 cancellation. Apply both marketplace migrations to the disposable test database
 before running it.
+
+## Testnet settlement integration
+
+Drafts can now be funded through the linked wallet in the dashboard when testnet escrow is configured. See [testnet settlement](TESTNET_SETTLEMENT.md) for the complete flow and limitations.

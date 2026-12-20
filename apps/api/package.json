@@ -7,6 +7,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "worker:settlement": "node dist/marketplace/settlement-worker.js",
+    "dev:worker:settlement": "tsx src/marketplace/settlement-worker.ts",
     "smoke:qr": "tsx src/qr-login-selfcheck.ts"
   },
   "dependencies": {
