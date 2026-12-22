@@ -10,8 +10,10 @@ remains blocked by the security and operations work below.
 The Vercel staging release uses separate projects for the website and API,
 with a dedicated Neon database linked to the API. The API serves both REST
 and hosted MCP at `/mcp`. The same Vercel project runs the settlement worker
-as a Daemon using the repository Dockerfile. The worker polls every 15
-seconds and shares the API's database and testnet escrow configuration.
+as a Daemon using the repository Dockerfile. The worker waits five seconds
+between cycles, reconciles up to five attempts concurrently, and submits
+refunds sequentially through the verifier account. It shares the API's
+database and testnet escrow configuration.
 Vercel runs daemons on production deployments of the dedicated staging project.
 
 From the committed release checkout, run
