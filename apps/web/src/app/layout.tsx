@@ -68,7 +68,7 @@ export default function RootLayout({
       <head>
         <link rel="preload" href="/pay3-logo.png" as="image" />
       </head>
-      <body className="antialiased">
+      <body className="antialiased" suppressHydrationWarning>
         <MotionProvider>{children}</MotionProvider>
       </body>
     </html>

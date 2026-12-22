@@ -86,9 +86,18 @@ node --import tsx scripts/testnet-app-integration.mjs --execute-testnet --expiry
 
 Set `PAY3_ESCROW_WASM` if the built Wasm is in a different location. The
 harness exercises authenticated HTTP routes, ownership and origin rejection,
-PostgreSQL state, actual Stellar transactions, and expiry refunds. It injects
+PostgreSQL state, actual Stellar transactions, and expiry refunds through the
+settlement worker. It checks the escrow, provider, and buyer XLM balances. It injects
 a simulated provider response, so a deployed provider's HTTPS interoperability
 still needs separate testing. It does not exercise Freighter in a browser.
+
+For local development, create the ignored `.paythree-local.db` directory and
+add `--save-local` to that command. After both settlement paths pass, the harness
+writes the contract ID and funded operator key to
+`.paythree-local.db/escrow.testnet.env`. Set those values in the ignored API
+environment, restart the API, and run the worker in a separate terminal with
+`PAY3_ESCROW_WORKER_ENABLED=true` and `npm run dev:worker:settlement -w @pay3/api`.
+Treat the saved configuration as a secret.
 
 Before a public launch, add a reviewed database baseline and operational
 procedures, security audits, monitoring and alerting, robust provider

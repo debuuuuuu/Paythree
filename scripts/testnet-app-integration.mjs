@@ -1,13 +1,18 @@
 // Disposable local PostgreSQL + public Stellar testnet only. Never use a shared DB.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { deflateSync } from "node:zlib";
-import { Address, Asset, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 
 if (!process.argv.includes("--execute-testnet")) throw new Error("Pass --execute-testnet to run");
+const testExpiry = process.argv.includes("--expiry");
+const saveLocal = process.argv.includes("--save-local");
+if (saveLocal && !testExpiry) throw new Error("Pass --expiry before saving a local escrow configuration");
 const db = new URL(process.env.DATABASE_URL ?? "invalid:");
 if (!["127.0.0.1", "localhost"].includes(db.hostname) || db.pathname !== "/paythree_test")
   throw new Error("Only the disposable local paythree_test database is allowed");
@@ -55,6 +60,7 @@ const deployment = await deployTx(buyer, Operation.createCustomContract({
   constructorArgs: [new Address(Asset.native().contractId(Networks.TESTNET)).toScVal(), new Address(verifier.publicKey()).toScVal()],
 }));
 const contractId = scValToNative(deployment.returnValue);
+console.log("Deployed Stellar Testnet escrow", contractId);
 process.env.PAY3_ESCROW_NETWORK = "testnet";
 process.env.PAY3_ESCROW_CONTRACT_ID = contractId;
 process.env.PAY3_ESCROW_VERIFIER_SECRET = verifier.secret();
@@ -62,6 +68,17 @@ const { prisma } = await import("../packages/database/src/index.ts");
 const { jobs } = await import("../apps/api/src/marketplace/jobs-store.ts");
 const { prepareSettlement, submitSettlement, uploadEvidence, executeProvider, refundExpiredAsOperator, settlementView } =
   await import("../apps/api/src/marketplace/settlement-service.ts");
+const oneXlm = 10_000_000n;
+async function xlmBalance(address) {
+  const source = await readRetry(() => server.getAccount(verifier.publicKey()));
+  const operation = new Contract(Asset.native().contractId(Networks.TESTNET))
+    .call("balance", new Address(address).toScVal());
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(operation).setTimeout(30).build();
+  const simulation = await readRetry(() => server.simulateTransaction(transaction));
+  if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result) throw new Error("XLM balance simulation failed");
+  return scValToNative(simulation.result.retval);
+}
 
 process.env.PAY3_RECOVERY_SESSION_KEY = randomBytes(32).toString("hex");
 process.env.WEB_ORIGIN = "http://localhost:3000";
@@ -141,6 +158,7 @@ try {
     return confirm();
   }
   assert.equal((await sign("fund", b.id, buyer)).status, "FUNDED");
+  assert.equal(await xlmBalance(contractId), oneXlm);
   await assert.rejects(() => uploadEvidence(p.id, job.id, "AAAA"));
   let calls = 0;
   await executeProvider(p.id, job.id, async (url, id, payload) => {
@@ -152,12 +170,16 @@ try {
   await assert.rejects(() => executeProvider(p.id, job.id));
   assert.equal((await sign("submit", p.id, provider)).status, "SUBMITTED");
   console.log("Testing approval");
+  const providerBalance = await xlmBalance(provider.publicKey());
   await api("/settlements/" + job.id + "/approve", b.id, { confirm: "release_to_provider" });
   const final = await confirm();
   assert.equal(final.status, "RELEASED");
   assert.equal(final.evidenceSource, "API");
-  if (process.argv.includes("--expiry")) {
-    const deadline = new Date(Date.now() + 60000);
+  assert.equal(await xlmBalance(provider.publicKey()), providerBalance + oneXlm);
+  assert.equal(await xlmBalance(contractId), 0n);
+  let refundAttempts;
+  if (testExpiry) {
+    const deadline = new Date(Date.now() + 90000);
     const expiring = await jobs.create({ userId: b.id, sessionId: session.id }, {
       listingId: listing.id, brief: "An expiring test banner", maxAmountXlm: "1",
       deadline: deadline.toISOString(), idempotencyKey: randomUUID(),
@@ -165,23 +187,48 @@ try {
     const funding = await prepareSettlement(b.id, expiring.id, "fund");
     const tx = TransactionBuilder.fromXDR(funding.unsignedXdr, Networks.TESTNET); tx.sign(buyer);
     await submitSettlement(b.id, expiring.id, tx.toXDR());
-    for (let i = 0; i < 60; i++) {
-      const view = await settlementView(b.id, expiring.id);
-      if (view.status === "FUNDED") break;
+    let refundView;
+    for (let i = 0; i < 30; i++) {
+      refundView = await settlementView(b.id, expiring.id);
+      if (refundView.status === "FUNDED") break;
       await new Promise(r => setTimeout(r, 2000));
     }
-    await new Promise(r => setTimeout(r, Math.max(0, deadline.getTime() - Date.now()) + 12000));
-    console.log("Testing expiry refund");
-    await refundExpiredAsOperator(expiring.id);
-    let refunded = false;
-    for (let i = 0; i < 60; i++) {
-      if ((await settlementView(b.id, expiring.id)).status === "REFUNDED") { refunded = true; break; }
-      await new Promise(r => setTimeout(r, 2000));
+    assert.equal(refundView?.status, "FUNDED");
+    assert.equal(await xlmBalance(contractId), oneXlm);
+    const buyerBalance = await xlmBalance(buyer.publicKey());
+    await assert.rejects(() => refundExpiredAsOperator(expiring.id), /Deadline has not passed/);
+    console.log("Waiting for the settlement worker to refund the expired job");
+    const worker = spawn(process.execPath, ["--import", "tsx", "apps/api/src/marketplace/settlement-worker.ts"], {
+      env: { ...process.env, PAY3_ESCROW_WORKER_ENABLED: "true" }, stdio: "inherit",
+    });
+    const workerExit = once(worker, "exit");
+    try {
+      let row;
+      for (let i = 0; i < 100; i++) {
+        if (worker.exitCode !== null) throw new Error("Settlement worker exited early");
+        row = await prisma.marketplaceJob.findUniqueOrThrow({ where: { id: expiring.id } });
+        if (row.status === "REFUNDED") break;
+        await new Promise(r => setTimeout(r, 2000));
+      }
+      assert.equal(row?.status, "REFUNDED");
+      assert.equal(await xlmBalance(buyer.publicKey()), buyerBalance + oneXlm);
+      assert.equal(await xlmBalance(contractId), 0n);
+      refundAttempts = (await settlementView(b.id, expiring.id)).attempts;
+    } finally {
+      worker.kill();
+      await workerExit;
     }
-    assert.ok(refunded, "Expired job should be refunded on chain");
+  }
+  if (saveLocal) {
+    await writeFile(".paythree-local.db/escrow.testnet.env", [
+      "PAY3_ESCROW_NETWORK=testnet",
+      "PAY3_ESCROW_CONTRACT_ID=" + contractId,
+      "PAY3_ESCROW_VERIFIER_SECRET=" + verifier.secret(),
+      "",
+    ].join("\n"), { flag: "wx", mode: 0o600 });
   }
   passed = true;
-  console.log(JSON.stringify({ result: "PASS", contractId, jobId: job.id, attempts: final.attempts }));
+  console.log(JSON.stringify({ result: "PASS", contractId, jobId: job.id, attempts: final.attempts, refundAttempts }));
 } finally {
   // Disposable database only. Do not delete on-chain records or disclose keys.
   if (passed && ids.length) {
