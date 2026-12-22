@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { AUTH_USER_COOKIE } from "@pay3/shared";
+import { recoveryOwner } from "../recovery-owner.js";
 import { findUserById } from "../auth-store.js";
 
 export type AuthedRequest = Request & {
@@ -12,7 +12,7 @@ export async function requireAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const userId = req.cookies?.[AUTH_USER_COOKIE];
+  const userId = recoveryOwner(req);
   if (!userId) {
     res.status(401).json({ error: "not authenticated" });
     return;

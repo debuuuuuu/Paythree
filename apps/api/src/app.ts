@@ -1,3 +1,7 @@
+import { settlementRouter } from "./marketplace/settlement-router.js";
+import { providerRouter } from "./marketplace/provider-router.js";
+import { jobsRouter } from "./marketplace/jobs-router.js";
+import { catalogRouter } from "./marketplace/catalog-router.js";
 import { recoveryRouter } from "./routes/recovery.js";
 import "./env.js";
 import cookieParser from "cookie-parser";
@@ -23,19 +27,25 @@ export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   const app = express();
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
 
+  const mcpOrigins = new Set(
+    (process.env.MCP_ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean)
+  );
+  // Reject unexpected browser origins before handling requests. Non-browser
+  // MCP clients commonly omit Origin and still require a Bearer token.
+  app.use((req, res, next) => {
+    const origin = req.get("Origin");
+    const isMcp = req.path === "/mcp" || req.path.startsWith("/mcp/");
+    if (origin && origin !== webOrigin && !(isMcp && mcpOrigins.has(origin))) {
+      res.status(403).json({ error: "Origin not allowed" });
+      return;
+    }
+    next();
+  });
   app.use(
     cors({
-      // ponytail: hosted MCP clients (Cursor/Claude) may omit Origin or use other hosts;
-      // tools stay Bearer-gated. Tighten allowlist if abuse appears.
-      origin: (origin, cb) => {
-        if (!origin || origin === webOrigin) {
-          cb(null, true);
-          return;
-        }
-        cb(null, true);
-      },
+      origin: true,
       credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Last-Event-ID"],
+      allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Last-Event-ID", "MCP-Protocol-Version"],
       exposedHeaders: ["Mcp-Session-Id"],
     })
   );
@@ -48,6 +58,10 @@ export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   app.use("/smart-account", smartAccountRouter);
   app.use("/history", historyRouter);
   app.use("/recovery", recoveryRouter);
+  app.use("/marketplace", catalogRouter);
+  app.use("/marketplace", providerRouter);
+  app.use("/marketplace", jobsRouter);
+  app.use("/marketplace", settlementRouter);
   app.use("/contacts", contactsRouter);
   app.use("/sessions", sessionsRouter);
   app.use("/policy", policyRouter);

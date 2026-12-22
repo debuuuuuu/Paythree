@@ -285,7 +285,7 @@ sessionsRouter.post("/", async (req, res) => {
       mcpConfigHint: {
         note: "Copy this token now — it is shown only once.",
         hostedMcp: {
-          url: "https://pay3-api.vercel.app/mcp",
+          url: process.env.PAY3_PUBLIC_MCP_URL ?? (process.env.NODE_ENV === "production" ? null : "http://localhost:4000/mcp"),
           headers: { Authorization: "Bearer <token>" },
         },
       },

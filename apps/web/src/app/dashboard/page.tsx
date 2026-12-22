@@ -1,13 +1,18 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import type { SmartAccountView, UsageView, UserProfile } from "@pay3/shared";
 import { AddressQr } from "@/components/dashboard/AddressQr";
-import { JarGauge } from "@/components/dashboard/JarGauge";
-import { OverviewHeader } from "@/components/dashboard/OverviewHeader";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
+import { SegmentedTabs } from "@/components/dashboard/SegmentedTabs";
+import { EASE_EXPO } from "@/components/motion/motion-tokens";
 import { apiFetch } from "@/lib/api";
 import { stellarExpertTxUrl } from "@/lib/network";
 import { fetchCurrentUser, fundJarFromFreighter, truncateKey } from "@/lib/wallet";
+
+type FundTab = "freighter" | "qr";
 
 export default function DashboardOverviewPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -17,6 +22,7 @@ export default function DashboardOverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [fundTab, setFundTab] = useState<FundTab>("freighter");
   const [amount, setAmount] = useState("");
   const [funding, setFunding] = useState(false);
   const [fundError, setFundError] = useState<string | null>(null);
@@ -98,196 +104,233 @@ export default function DashboardOverviewPage() {
 
   const linked = Boolean(account?.publicKey && account.status !== "pending");
   const balanceDisplay = linked ? (account?.xlmBalance ?? "0") : "—";
-  const balanceNum = linked ? parseFloat(account?.xlmBalance ?? "0") : null;
 
   return (
-    <div data-dash-reveal className="overview-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <OverviewHeader
-          linked={linked}
-          accountLabel={
-            linked
-              ? truncateKey(account!.publicKey!)
-              : account?.status ?? "—"
-          }
-          activeSessions={profile?.activeSessions ?? null}
-          usage={usage}
-        />
+    <PageShell>
+      <PageHeader
+        eyebrow="Control plane"
+        title="Overview"
+        description="Your main Freighter wallet stays sealed. AI sessions spend only from this funded jar."
+        stats={[
+          {
+            label: "Account",
+            value: (
+              <span className="inline-flex items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-[13px] font-medium">
+                {linked ? (
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden />
+                ) : null}
+                {linked ? truncateKey(account!.publicKey!) : account?.status ?? "—"}
+              </span>
+            ),
+          },
+          {
+            label: "Sessions",
+            value: profile?.activeSessions ?? "—",
+          },
+          {
+            label: "Usage",
+            value: usage ? `${usage.txCount} tx` : "—",
+          },
+        ]}
+      />
 
-        {/* Balance + fund — one continuous plane */}
-        <div className="grid lg:grid-cols-[1.05fr_1.15fr]">
-          <div className="relative border-b border-white/[0.07] px-6 py-9 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]" data-overview-block>
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(255,255,255,0.05),transparent_55%)]"
-              aria-hidden
-            />
-            <div className="relative">
-              <JarGauge
-                balance={balanceNum}
-                display={balanceDisplay}
-                activeSessions={profile?.activeSessions ?? 0}
-              />
+      <div className="px-6 py-8 md:px-10 md:py-10">
+        {!linked ? (
+          <div className="mx-auto flex max-w-md flex-col items-center py-8 text-center">
+            <h2 className="font-[family-name:var(--font-space-grotesk)] text-[26px] font-semibold tracking-[-0.025em] text-white">
+              Link your smart account
+            </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-white/60">
+              Creates a dedicated testnet jar for AI spending. Your primary
+              Freighter key never leaves your wallet.
+            </p>
+            <button
+              type="button"
+              onClick={handleLink}
+              disabled={linking}
+              className="btn-primary-sm mt-7"
+            >
+              {linking ? "Creating…" : "Link smart account"}
+            </button>
+            {error ? (
+              <p className="mt-4 text-[14px] text-rose-300" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:items-start">
+            {/* Balance summary */}
+            <section className="glass-panel rounded-[24px] p-6 md:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[13px] font-medium text-white/55">
+                    Jar balance
+                  </p>
+                  <p className="mt-2 font-[family-name:var(--font-space-grotesk)] text-[clamp(2.4rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums text-white">
+                    {balanceDisplay}
+                    <span className="ml-2 text-[18px] font-medium text-white/50">
+                      XLM
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  className="btn-ghost-sm shrink-0"
+                >
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </button>
+              </div>
+
+              {usage ? (
+                <p className="mt-5 text-[14px] text-white/60">
+                  Total volume:{" "}
+                  <span className="font-medium text-white">
+                    {usage.volume} {usage.asset}
+                  </span>{" "}
+                  across {usage.txCount} transaction{usage.txCount === 1 ? "" : "s"}.
+                </p>
+              ) : null}
 
               {account?.balances && account.balances.length > 0 ? (
-                <ul className="overview-balance-list mt-8 space-y-2 border-t border-white/[0.07] pt-6">
-                  {account.balances.map((b, i) => (
+                <ul className="mt-6 divide-y divide-white/10 border-t border-white/10 pt-2">
+                  {account.balances.map((b) => (
                     <li
                       key={b.asset}
-                      className="overview-balance-row flex items-baseline justify-between gap-4 font-[family-name:var(--font-jetbrains-mono)] text-[13px]"
-                      style={{ animationDelay: `${0.15 + i * 0.06}s` }}
+                      className="flex items-baseline justify-between gap-4 py-3 text-[14px]"
                     >
-                      <span className="text-white/35">{b.asset}</span>
-                      <span className="text-white/80">{b.balance}</span>
+                      <span className="text-white/60">{b.asset}</span>
+                      <span className="font-[family-name:var(--font-jetbrains-mono)] tabular-nums text-white">
+                        {b.balance}
+                      </span>
                     </li>
                   ))}
                 </ul>
               ) : null}
-            </div>
-          </div>
+            </section>
 
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            {!linked ? (
-              <div className="flex h-full flex-col justify-center">
-                <h2 className="font-[family-name:var(--font-space-grotesk)] text-xl font-semibold tracking-[-0.02em]">
-                  Link smart account
+            {/* Funding panel — one method visible at a time */}
+            <section className="glass-panel rounded-[24px] p-6 md:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h2 className="font-[family-name:var(--font-space-grotesk)] text-[22px] font-semibold tracking-[-0.02em] text-white">
+                  Fund the jar
                 </h2>
-                <p className="mt-2 max-w-md text-[14px] leading-relaxed text-white/45">
-                  Creates a dedicated testnet jar. Primary Freighter key never
-                  leaves your wallet.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleLink}
-                  disabled={linking}
-                  className="mt-7 inline-flex w-fit items-center justify-center rounded-full bg-white px-6 py-2.5 text-sm font-medium text-black transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-45"
-                >
-                  {linking ? "Creating…" : "Link smart account"}
-                </button>
-                {error ? (
-                  <p className="mt-3 text-sm text-red-400/90" role="alert">
-                    {error}
-                  </p>
-                ) : null}
+                <SegmentedTabs<FundTab>
+                  layoutId="overview-fund-tab"
+                  ariaLabel="Funding method"
+                  value={fundTab}
+                  onChange={setFundTab}
+                  tabs={[
+                    { id: "freighter", label: "Freighter" },
+                    { id: "qr", label: "QR & address" },
+                  ]}
+                />
               </div>
-            ) : (
-              <div className="flex flex-col gap-7 sm:flex-row sm:gap-8">
-                <div className="flex shrink-0 flex-col items-center gap-2.5 sm:items-start">
-                  {account?.publicKey ? (
-                    <AddressQr publicKey={account.publicKey} size={140} />
-                  ) : null}
-                  <p className="text-center text-[10px] leading-snug text-white/30 sm:text-left">
-                    Scan · Freighter testnet
-                  </p>
-                </div>
 
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-[family-name:var(--font-space-grotesk)] text-xl font-semibold tracking-[-0.02em]">
-                    Fund the jar
-                  </h2>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-white/40">
-                    Only funds here are available to AI sessions. First deposit
-                    must be at least 1 XLM (creates the jar on testnet).
-                  </p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/60">
+                Only funds inside this jar can be used by AI sessions. First
+                deposit must be at least 1 XLM to initialize the account.
+              </p>
 
-                  <div className="mt-5">
-                    <p className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.18em] text-white/28">
-                      Address
-                    </p>
-                    <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                      <code className="min-w-0 flex-1 break-all rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2.5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] leading-relaxed text-white/70">
-                        {account?.publicKey}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={copyAddress}
-                        className="shrink-0 rounded-full border border-white/12 px-4 py-2 text-xs text-white/75 transition-[background,border-color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-white/25 hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
-                      >
-                        {copied ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
+              <div className="mt-6">
+                <AnimatePresence mode="wait">
+                  {fundTab === "freighter" ? (
+                    <motion.div
+                      key="freighter"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.22, ease: EASE_EXPO }}
+                    >
+                      <label className="field-label">
+                        Amount to transfer
+                        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+                          <div className="relative min-w-0 flex-1">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.0000001"
+                              value={amount}
+                              onChange={(e) => setAmount(e.target.value)}
+                              placeholder="0.00"
+                              disabled={funding}
+                              className="field-input mt-0 pr-14 font-[family-name:var(--font-jetbrains-mono)] text-[15px]"
+                            />
+                            <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[12px] font-medium text-white/45">
+                              XLM
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleFund}
+                            disabled={funding || !amount || Number(amount) <= 0}
+                            className="btn-primary-sm shrink-0"
+                          >
+                            {funding ? "Confirm in Freighter…" : "Add XLM"}
+                          </button>
+                        </div>
+                      </label>
 
-                  <div className="mt-5">
-                    <p className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.18em] text-white/28">
-                      Add from Freighter
-                    </p>
-                    <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                      <div className="relative min-w-0 flex-1">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step="0.0000001"
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                          placeholder="0.00"
-                          disabled={funding}
-                          className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2.5 pr-12 font-[family-name:var(--font-jetbrains-mono)] text-[13px] text-white/85 outline-none transition-colors placeholder:text-white/25 focus:border-white/25 disabled:opacity-50"
-                        />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-[family-name:var(--font-jetbrains-mono)] text-[10px] uppercase tracking-[0.12em] text-white/30">
-                          XLM
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleFund}
-                        disabled={funding || !amount || Number(amount) <= 0}
-                        className="shrink-0 rounded-full bg-white px-5 py-2.5 text-xs font-medium text-black transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:hover:scale-100"
-                      >
-                        {funding ? "Confirm in Freighter…" : "Add XLM"}
-                      </button>
-                    </div>
-                    {fundError ? (
-                      <p className="mt-2 text-[12px] text-red-400/90" role="alert">
-                        {fundError}
-                      </p>
-                    ) : null}
-                    {fundTxHash ? (
-                      <p className="mt-2 text-[12px] text-emerald-300/90">
-                        Sent ·{" "}
-                        <a
-                          href={stellarExpertTxUrl(fundTxHash)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline decoration-emerald-300/30 underline-offset-4 hover:text-emerald-200"
+                      {fundError ? (
+                        <p className="mt-3 text-[13px] text-rose-300" role="alert">
+                          {fundError}
+                        </p>
+                      ) : null}
+
+                      {fundTxHash ? (
+                        <p className="mt-3 text-[13px] text-emerald-200">
+                          Deposit sent ·{" "}
+                          <a
+                            href={stellarExpertTxUrl(fundTxHash)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline underline-offset-4 hover:text-white"
+                          >
+                            View transaction
+                          </a>
+                        </p>
+                      ) : null}
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="qr"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.22, ease: EASE_EXPO }}
+                      className="flex flex-col items-center gap-5 sm:flex-row sm:items-start"
+                    >
+                      {account?.publicKey ? (
+                        <div className="shrink-0">
+                          <AddressQr publicKey={account.publicKey} size={148} />
+                        </div>
+                      ) : null}
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <p className="text-[12px] font-medium text-white/55">
+                          Smart account address
+                        </p>
+                        <code className="block break-all rounded-2xl border border-white/12 bg-white/[0.04] px-4 py-3 font-[family-name:var(--font-jetbrains-mono)] text-[12px] leading-relaxed text-white/85">
+                          {account?.publicKey}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={copyAddress}
+                          className="btn-ghost-sm"
                         >
-                          view transaction
-                        </a>
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <ol className="mt-6 flex flex-col gap-2.5">
-                    <Step n={1}>Type an amount and confirm in Freighter</Step>
-                    <Step n={2}>Or scan / paste the address to send manually</Step>
-                    <Step n={3}>
-                      <button
-                        type="button"
-                        onClick={handleRefresh}
-                        disabled={refreshing}
-                        className="text-white/80 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white disabled:opacity-50"
-                      >
-                        {refreshing ? "Refreshing…" : "Refresh balances"}
-                      </button>
-                    </Step>
-                  </ol>
-                </div>
+                          {copied ? "Copied address" : "Copy address"}
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            )}
+            </section>
           </div>
-        </div>
-      </article>
-    </div>
-  );
-}
-
-function Step({ n, children }: { n: number; children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-2.5 text-[12px] text-white/45">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/10 font-[family-name:var(--font-jetbrains-mono)] text-[9px] text-white/35">
-        {n}
-      </span>
-      <span className="pt-0.5">{children}</span>
-    </li>
+        )}
+      </div>
+    </PageShell>
   );
 }

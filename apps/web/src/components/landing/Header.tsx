@@ -94,7 +94,7 @@ export function Header() {
         >
           <Pay3Logo size={40} priority className="h-10 w-10" />
           <span className="hidden font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold tracking-tight sm:inline">
-            Pay3
+            Paythree
           </span>
         </Link>
 
@@ -105,7 +105,7 @@ export function Header() {
           aria-label="Main"
           data-nav-item
         >
-          {NAV_LINKS.map((link) =>
+          {NAV_LINKS.filter(link => !["Official X", "Contact Us"].includes(link.label)).map((link) =>
             link.external ? (
               <a
                 key={link.label}
@@ -135,9 +135,9 @@ export function Header() {
           <Link
             href="/dashboard?connect=freighter"
             data-nav-item
-            className="btn-primary relative z-[60] hidden sm:inline-flex"
+            className="btn-ghost-sm relative z-[60] hidden sm:inline-flex"
           >
-            Get Started
+            Launch App
           </Link>
           <button
             type="button"
@@ -167,7 +167,7 @@ export function Header() {
           aria-label="Mobile"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) =>
+            {NAV_LINKS.filter(link => !["Official X", "Contact Us"].includes(link.label)).map((link) =>
               link.external ? (
                 <a
                   key={link.label}
@@ -196,7 +196,7 @@ export function Header() {
               className="btn-primary mt-3 w-full text-sm"
               onClick={() => setMenuOpen(false)}
             >
-              Get Started
+              Launch App
             </Link>
           </div>
         </nav>

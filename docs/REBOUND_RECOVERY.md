@@ -105,10 +105,9 @@ run the separate PostgreSQL test described above.
    and `X402_ALLOWED_HOSTS` to their hosts. The provider must support repeat
    reads using the original Stellar proof. Keep the network configuration and
    existing encryption key unchanged.
-4. Deploy the API bundle and generated Prisma client, then the web dashboard.
-   The existing Vercel deploy script can replace production environment values.
-   Review its configuration before using it. It does not provision the new
-   recovery settings automatically.
+4. Follow the [Vercel release guide](RELEASE_HANDOFF.md) to deploy the API
+   and dashboard. Set the recovery environment variables on the API project
+   before deploying.
 5. With a dedicated active MCP test session, set `PAY3_API_URL` and
    `PAY3_MCP_TOKEN` securely in your shell and run
    `node scripts/smoke-recovery.mjs`. This checks tool discovery and an unknown

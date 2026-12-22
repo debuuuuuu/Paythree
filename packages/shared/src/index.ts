@@ -145,6 +145,7 @@ export type ApiHealth = {
 };
 
 export const DASHBOARD_NAV = [
+  { label: "Agent Services", href: "/dashboard/marketplace" },
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/contacts", label: "Contacts" },
   { href: "/dashboard/sessions", label: "Sessions" },

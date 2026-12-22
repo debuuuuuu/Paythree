@@ -1,4 +1,4 @@
-import { setRecoveryOwner, clearRecoveryOwner } from "../recovery-owner.js";
+import { setRecoveryOwner, clearRecoveryOwner, recoveryOwner } from "../recovery-owner.js";
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -107,13 +107,7 @@ authRouter.post("/verify", async (req, res) => {
       path: "/",
       maxAge,
     });
-    res.cookie(AUTH_USER_COOKIE, user.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge,
-    });
+
 
     res.json({ user });
   } catch (err) {
@@ -123,7 +117,7 @@ authRouter.post("/verify", async (req, res) => {
 });
 
 authRouter.get("/me", async (req, res) => {
-  const userId = req.cookies?.[AUTH_USER_COOKIE];
+  const userId = recoveryOwner(req);
   if (!userId) {
     res.json({ user: null });
     return;

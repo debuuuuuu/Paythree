@@ -49,8 +49,7 @@ export default function CursorMcpPage() {
       </h2>
       <p className="mt-2 text-sm text-white/50">
         File: <code className="text-white/80">.cursor/mcp.json</code> (gitignored).
-        Token must come from a session created against{" "}
-        <code className="text-white/80">https://pay3-api.vercel.app</code>.
+        Replace the placeholder with your Paythree API URL. Use a token from the same environment.
       </p>
       <pre className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.04] p-4 font-[family-name:var(--font-jetbrains-mono)] text-xs leading-relaxed text-white/80">
         {MCP_JSON_EXAMPLE}

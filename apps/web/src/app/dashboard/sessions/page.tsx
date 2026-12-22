@@ -1,18 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { SessionPolicyRules, SessionView } from "@pay3/shared";
-import { SessionKeyring } from "@/components/dashboard/SessionKeyring";
+import { ConfirmDialog } from "@/components/dashboard/ConfirmDialog";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
+import { SelectField } from "@/components/dashboard/SelectField";
 import { SessionList } from "@/components/dashboard/SessionList";
 import { SessionPolicyBlueprint } from "@/components/dashboard/SessionPolicyBlueprint";
-import { SessionsHeader } from "@/components/dashboard/SessionsHeader";
 import { apiFetch } from "@/lib/api";
 import {
   fetchCurrentUser,
   signMessageWithFreighter,
   signTransactionWithFreighter,
 } from "@/lib/wallet";
+
+const MCP_ENDPOINT = process.env.NEXT_PUBLIC_MCP_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:4000/mcp" : "https://YOUR-PAYTHREE-API/mcp");
 
 const DEFAULT_RULES: SessionPolicyRules = {
   durationHours: 24,
@@ -43,56 +47,6 @@ type Preview = {
   blocked: string[];
 };
 
-const inputClass =
-  "mt-1.5 w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-[14px] text-white outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-white/25 focus:border-white/25 focus:bg-black/50 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]";
-
-const fieldLabel =
-  "font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/28";
-
-const primaryBtn =
-  "inline-flex w-full items-center justify-center rounded-full bg-white px-5 py-3 text-[13px] font-medium text-black transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-45 sm:w-auto";
-
-const backBtn =
-  "inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] uppercase tracking-[0.12em] text-white/45 transition-colors hover:border-white/20 hover:text-white/70";
-
-function SessionStepShell({
-  eyebrow,
-  title,
-  subtitle,
-  onBack,
-  backLabel,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  onBack: () => void;
-  backLabel: string;
-  children: ReactNode;
-}) {
-  return (
-    <div data-dash-reveal className="sessions-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <div className="border-b border-white/[0.07] px-6 py-6 md:px-10 md:py-7" data-overview-block>
-          <button type="button" onClick={onBack} className={backBtn}>
-            ← {backLabel}
-          </button>
-          <p className="mt-4 font-[family-name:var(--font-jetbrains-mono)] text-[10px] uppercase tracking-[0.22em] text-white/35">
-            {eyebrow}
-          </p>
-          <h1 className="mt-2 font-[family-name:var(--font-space-grotesk)] text-[2rem] font-semibold leading-none tracking-[-0.03em] text-white md:text-[2.35rem]">
-            {title}
-          </h1>
-          <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-white/45">
-            {subtitle}
-          </p>
-        </div>
-        {children}
-      </article>
-    </div>
-  );
-}
-
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<SessionView[]>([]);
   const [step, setStep] = useState<Step>("list");
@@ -104,6 +58,8 @@ export default function SessionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showJson, setShowJson] = useState(false);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
 
   const refresh = useCallback(async () => {
     const data = await apiFetch<{ sessions: SessionView[] }>("/sessions");
@@ -225,10 +181,7 @@ export default function SessionsPage() {
   }
 
   async function revokeAll() {
-    const ok = window.confirm(
-      "Revoke ALL AI sessions? MCP tokens stop working immediately."
-    );
-    if (!ok) return;
+    setConfirmRevokeAll(false);
     setError(null);
     try {
       await apiFetch("/sessions/revoke-all", { method: "POST" });
@@ -247,231 +200,217 @@ export default function SessionsPage() {
 
   if (step === "form") {
     return (
-      <SessionStepShell
-        eyebrow="New session"
-        title="Create AI session"
-        subtitle="Scope what an AI client can do with your jar. Nothing goes live until you review and sign with Freighter."
-        onBack={() => setStep("list")}
-        backLabel="Sessions"
-      >
-        <div className="grid lg:grid-cols-[1fr_1.15fr]">
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(168,85,247,0.06),transparent_55%)]"
-              aria-hidden
+      <PageShell>
+        <PageHeader
+          eyebrow="Step 1 of 2"
+          title="Create AI session"
+          description="Scope what an AI client can spend from your jar. Nothing goes live until you review and sign with Freighter."
+          leading={
+            <button
+              type="button"
+              onClick={() => setStep("list")}
+              className="btn-ghost-sm"
+            >
+              ← Sessions
+            </button>
+          }
+        />
+
+        <div className="grid gap-8 px-6 py-8 md:px-10 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="glass-panel rounded-[24px] p-5">
+            <SessionPolicyBlueprint
+              clientType={clientType}
+              label={label}
+              rules={rules}
             />
-            <div className="relative">
-              <SessionPolicyBlueprint
-                clientType={clientType}
-                label={label}
-                rules={rules}
-              />
-            </div>
           </div>
 
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <form onSubmit={goToReview} className="space-y-4">
-              <label className="block">
-                <span className={fieldLabel}>AI client</span>
-                <select
-                  value={clientType}
-                  onChange={(e) => setClientType(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="claude">Claude</option>
-                  <option value="cursor">Cursor</option>
-                  <option value="chatgpt">ChatGPT</option>
-                  <option value="other">Other MCP client</option>
-                </select>
-              </label>
+          <form onSubmit={goToReview} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label="AI client"
+                value={clientType}
+                onChange={setClientType}
+                options={[
+                  { value: "claude", label: "Claude" },
+                  { value: "cursor", label: "Cursor" },
+                  { value: "chatgpt", label: "ChatGPT" },
+                  { value: "other", label: "Other MCP client" },
+                ]}
+              />
 
-              <label className="block">
-                <span className={fieldLabel}>Label (optional)</span>
+              <label className="field-label">
+                Label (optional)
                 <input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="Work laptop"
-                  className={inputClass}
+                  className="field-input"
                 />
               </label>
+            </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block">
-                  <span className={fieldLabel}>Duration (hours)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={168}
-                    value={rules.durationHours}
-                    onChange={(e) =>
-                      setRules({
-                        ...rules,
-                        durationHours: Number(e.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-                <label className="block">
-                  <span className={fieldLabel}>Asset</span>
-                  <input
-                    value={rules.asset}
-                    onChange={(e) =>
-                      setRules({ ...rules, asset: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-                <label className="block">
-                  <span className={fieldLabel}>Daily budget</span>
-                  <input
-                    value={rules.dailyBudget}
-                    onChange={(e) =>
-                      setRules({ ...rules, dailyBudget: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-                <label className="block">
-                  <span className={fieldLabel}>Per-transaction max</span>
-                  <input
-                    value={rules.perTxMax}
-                    onChange={(e) =>
-                      setRules({ ...rules, perTxMax: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-                <label className="block sm:col-span-2">
-                  <span className={fieldLabel}>Require approval above</span>
-                  <input
-                    value={rules.approvalAbove}
-                    onChange={(e) =>
-                      setRules({ ...rules, approvalAbove: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-              </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="field-label">
+                Duration (hours)
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={rules.durationHours}
+                  onChange={(e) =>
+                    setRules({ ...rules, durationHours: Number(e.target.value) })
+                  }
+                  className="field-input"
+                />
+              </label>
+              <label className="field-label">
+                Asset
+                <input
+                  value={rules.asset}
+                  onChange={(e) => setRules({ ...rules, asset: e.target.value })}
+                  className="field-input"
+                />
+              </label>
+              <label className="field-label">
+                Daily budget
+                <input
+                  value={rules.dailyBudget}
+                  onChange={(e) =>
+                    setRules({ ...rules, dailyBudget: e.target.value })
+                  }
+                  className="field-input"
+                />
+              </label>
+              <label className="field-label">
+                Per-transaction max
+                <input
+                  value={rules.perTxMax}
+                  onChange={(e) =>
+                    setRules({ ...rules, perTxMax: e.target.value })
+                  }
+                  className="field-input"
+                />
+              </label>
+              <label className="field-label sm:col-span-2">
+                Require approval above
+                <input
+                  value={rules.approvalAbove}
+                  onChange={(e) =>
+                    setRules({ ...rules, approvalAbove: e.target.value })
+                  }
+                  className="field-input"
+                />
+              </label>
+            </div>
 
-              <label className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+            <div className="space-y-3 border-t border-white/10 pt-5">
+              <p className="text-[12px] font-medium text-white/55">
+                Optional permissions
+              </p>
+              <label className="glass-panel flex cursor-pointer items-start gap-3 rounded-2xl p-4">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-black/40 accent-white"
+                  className="mt-1 h-4 w-4 accent-white"
                   checked={rules.allowedActions.includes("execute_swap")}
                   onChange={(e) => {
                     const on = e.target.checked;
                     setRules({
                       ...rules,
                       allowedActions: on
-                        ? [
-                            ...new Set([
-                              ...rules.allowedActions,
-                              "execute_swap",
-                            ]),
-                          ]
-                        : rules.allowedActions.filter(
-                            (a) => a !== "execute_swap"
-                          ),
+                        ? [...new Set([...rules.allowedActions, "execute_swap"])]
+                        : rules.allowedActions.filter((a) => a !== "execute_swap"),
                     });
                   }}
                 />
                 <span>
-                  <span className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-medium text-white/90">
-                    Allow DeFi swap execute
+                  <span className="text-[14px] font-medium text-white">
+                    Allow DeFi swap execution
                   </span>
-                  <span className="mt-1 block text-[12px] leading-relaxed text-white/40">
-                    Opt-in Soroswap execute_swap. Quotes alone do not need this.
-                    Set SOROSWAP_API_KEY on API for live routes.
+                  <span className="mt-1 block text-[13px] text-white/55">
+                    Opt-in Soroswap execute_swap. Quotes are allowed by default.
                   </span>
                 </span>
               </label>
 
-              <label className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+              <label className="glass-panel flex cursor-pointer items-start gap-3 rounded-2xl p-4">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-black/40 accent-white"
+                  className="mt-1 h-4 w-4 accent-white"
                   checked={rules.allowedActions.includes("x402_fetch")}
                   onChange={(e) => {
                     const on = e.target.checked;
                     setRules({
                       ...rules,
                       allowedActions: on
-                        ? [
-                            ...new Set([
-                              ...rules.allowedActions,
-                              "x402_fetch",
-                            ]),
-                          ]
-                        : rules.allowedActions.filter(
-                            (a) => a !== "x402_fetch"
-                          ),
+                        ? [...new Set([...rules.allowedActions, "x402_fetch"])]
+                        : rules.allowedActions.filter((a) => a !== "x402_fetch"),
                     });
                   }}
                 />
                 <span>
-                  <span className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-medium text-white/90">
+                  <span className="text-[14px] font-medium text-white">
                     Allow x402 API payments
                   </span>
-                  <span className="mt-1 block text-[12px] leading-relaxed text-white/40">
-                    Opt-in micropayments for paywalled HTTP APIs (402 → pay →
-                    retry). Demo: /demo/x402/insight
+                  <span className="mt-1 block text-[13px] text-white/55">
+                    Allows paid HTTP API calls and recoverable fetch tools.
                   </span>
                 </span>
               </label>
+            </div>
 
-              <div
-                className="flex items-start gap-3 rounded-xl border border-white/[0.05] bg-white/[0.01] p-4 opacity-60"
-                aria-disabled
-              >
-                <input
-                  type="checkbox"
-                  disabled
-                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-black/40"
-                />
-                <span>
-                  <span className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-medium text-white/70">
-                    Blend supply (coming soon)
-                  </span>
-                  <span className="mt-1 block text-[12px] leading-relaxed text-white/35">
-                    Policy-gated lending via Blend SDK — on the roadmap.
-                  </span>
-                </span>
-              </div>
+            <div className="grid gap-3">
+              {([
+                ["marketplace_create_job", "Allow marketplace drafts", "Create job drafts. Funding requires a linked wallet signature."],
+                ["marketplace_publish", "Allow marketplace publishing", "Publish or archive API listings. This does not authorize payments."],
+              ] as const).map(([action, title, description]) => (
+                <label key={action} className="glass-panel flex cursor-pointer items-start gap-3 rounded-2xl p-4">
+                  <input type="checkbox" className="mt-1 h-4 w-4 accent-white"
+                    checked={rules.allowedActions.includes(action)}
+                    onChange={e => setRules({ ...rules, allowedActions: e.target.checked
+                      ? [...new Set([...rules.allowedActions, action])]
+                      : rules.allowedActions.filter(a => a !== action) })} />
+                  <span><span className="text-sm font-medium text-white">{title}</span>
+                    <span className="mt-1 block text-xs text-white/55">{description}</span></span>
+                </label>
+              ))}
+            </div>
 
-              {error ? (
-                <p className="text-[13px] text-red-400/90" role="alert">
-                  {error}
-                </p>
-              ) : null}
+            {error ? (
+              <p className="text-[13px] text-rose-300" role="alert">
+                {error}
+              </p>
+            ) : null}
 
-              <button type="submit" disabled={busy} className={primaryBtn}>
-                {busy ? "Building preview…" : "Review permissions"}
-              </button>
-            </form>
-          </div>
+            <button type="submit" disabled={busy} className="btn-primary-sm">
+              {busy ? "Building preview…" : "Review permissions"}
+            </button>
+          </form>
         </div>
-      </SessionStepShell>
+      </PageShell>
     );
   }
 
   if (step === "review" && preview) {
     return (
-      <SessionStepShell
-        eyebrow="Sign off"
-        title="Permission review"
-        subtitle="No AI gets financial authority until you sign with Freighter."
-        onBack={() => setStep("form")}
-        backLabel="Edit"
-      >
-        <div className="grid lg:grid-cols-[1fr_1.15fr]">
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
+      <PageShell>
+        <PageHeader
+          eyebrow="Step 2 of 2"
+          title="Permission review"
+          description="Verify these limits before signing with Freighter."
+          leading={
+            <button
+              type="button"
+              onClick={() => setStep("form")}
+              className="btn-ghost-sm"
+            >
+              ← Edit scope
+            </button>
+          }
+        />
+
+        <div className="grid gap-8 px-6 py-8 md:px-10 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="glass-panel rounded-[24px] p-5">
             <SessionPolicyBlueprint
               clientType={preview.clientType}
               label={preview.label ?? ""}
@@ -480,19 +419,23 @@ export default function SessionsPage() {
             />
           </div>
 
-          <div className="space-y-5 px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-emerald-400/15 bg-emerald-500/[0.04] p-4">
-                <p className={fieldLabel}>Allowed</p>
-                <ul className="mt-3 space-y-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-emerald-300/80">
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="glass-panel rounded-2xl p-5">
+                <p className="text-[12px] font-medium text-emerald-200">
+                  Allowed
+                </p>
+                <ul className="mt-3 space-y-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/80">
                   {preview.allowed.map((a) => (
                     <li key={a}>✓ {a}</li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-xl border border-red-400/12 bg-red-500/[0.03] p-4">
-                <p className={fieldLabel}>Blocked</p>
-                <ul className="mt-3 space-y-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-red-300/75">
+              <div className="glass-panel rounded-2xl p-5">
+                <p className="text-[12px] font-medium text-rose-200">
+                  Blocked
+                </p>
+                <ul className="mt-3 space-y-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/70">
                   {preview.blocked.map((b) => (
                     <li key={b}>✗ {b}</li>
                   ))}
@@ -500,22 +443,22 @@ export default function SessionsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-black/30 p-4 font-[family-name:var(--font-jetbrains-mono)] text-[11px] leading-relaxed text-white/50">
+            <div className="glass-panel rounded-2xl p-5 text-[14px] text-white/75">
               <p>
                 Client:{" "}
-                <span className="text-white/85 capitalize">
+                <span className="font-medium capitalize text-white">
                   {preview.clientType}
                 </span>
               </p>
               {preview.label ? (
                 <p className="mt-1">
-                  Label: <span className="text-white/85">{preview.label}</span>
+                  Label: <span className="font-medium text-white">{preview.label}</span>
                 </p>
               ) : null}
             </div>
 
             {error ? (
-              <p className="text-[13px] text-red-400/90" role="alert">
+              <p className="text-[13px] text-rose-300" role="alert">
                 {error}
               </p>
             ) : null}
@@ -524,156 +467,127 @@ export default function SessionsPage() {
               type="button"
               onClick={authorize}
               disabled={busy}
-              className={primaryBtn}
+              className="btn-primary-sm"
             >
               {busy ? "Waiting for Freighter…" : "Authorize session"}
             </button>
           </div>
         </div>
-      </SessionStepShell>
+      </PageShell>
     );
   }
 
+  const activeCount = sessions.filter((s) => s.active).length;
+
   return (
-    <div data-dash-reveal className="sessions-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <SessionsHeader
-          activeCount={sessions.filter((s) => s.active).length}
-          totalCount={sessions.length}
-          onRevokeAll={revokeAll}
-          onNewSession={() => {
-            setError(null);
-            setMcpToken(null);
-            setStep("form");
-          }}
-        />
-
-        <div className="grid lg:grid-cols-[1.05fr_1.15fr]">
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(168,85,247,0.06),transparent_55%)]"
-              aria-hidden
-            />
-            <div className="relative">
-              <SessionKeyring sessions={sessions} />
-
-              <div className="mt-6 border-t border-white/[0.07] pt-4">
-                <div
-                  className="mb-3 flex items-center gap-1"
-                  role="tablist"
-                  aria-label="Session views"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected
-                    className="relative px-2 py-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/75"
-                  >
-                    All sessions
-                    {sessions.length > 0 ? (
-                      <span className="ml-1.5 text-white/35">{sessions.length}</span>
-                    ) : null}
-                    <span
-                      className="absolute inset-x-2 -bottom-1 h-px bg-white/45"
-                      aria-hidden
-                    />
-                  </button>
-                </div>
-
-                <SessionList sessions={sessions} onRevoke={revoke} />
-              </div>
-            </div>
-          </div>
-
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <div className="space-y-4">
-              <div>
-                <h2 className="font-[family-name:var(--font-space-grotesk)] text-xl font-semibold tracking-[-0.02em]">
-                  Hand off access
-                </h2>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-white/40">
-                  Create a scoped session for Claude, Cursor, or any MCP client.
-                  You sign with Freighter — the AI never sees your main key.
-                </p>
-              </div>
-
+    <PageShell>
+      <PageHeader
+        eyebrow="Delegation"
+        title="Sessions"
+        description="Scoped MCP access for Claude, Cursor, or any compatible AI client. Revoke instantly at any time."
+        stats={[
+          { label: "Active", value: activeCount },
+          { label: "Total", value: sessions.length },
+        ]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {activeCount > 0 ? (
               <button
                 type="button"
-                onClick={() => {
-                  setError(null);
-                  setMcpToken(null);
-                  setStep("form");
-                }}
-                className="inline-flex w-full items-center justify-center rounded-full bg-white px-5 py-3 text-[13px] font-medium text-black transition-[transform] duration-300 hover:scale-[1.02] active:scale-[0.98]"
+                onClick={() => setConfirmRevokeAll(true)}
+                className="btn-ghost-sm"
               >
-                New session
+                Revoke all
               </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setMcpToken(null);
+                setStep("form");
+              }}
+              className="btn-primary-sm"
+            >
+              New session
+            </button>
+          </div>
+        }
+      />
 
-              <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                <p className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.14em] text-white/28">
-                  Default limits
-                </p>
-                <ul className="mt-3 space-y-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-white/45">
-                  <li>24h duration · 100 XLM daily budget</li>
-                  <li>20 XLM per tx · approval above 15</li>
-                  <li>Balance, transfer, history, swap quote</li>
-                </ul>
-              </div>
-            </div>
-
-            {mcpToken ? (
-              <div className="mt-8 rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
-                <h2 className="font-[family-name:var(--font-space-grotesk)] text-lg font-semibold">
-                  MCP token — copy now
+      <div className="space-y-6 px-6 py-8 md:px-10">
+        {mcpToken ? (
+          <section className="glass-panel rounded-[24px] border-amber-400/30 p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="status-pill status-pill--warn">Shown once</p>
+                <h2 className="mt-3 font-[family-name:var(--font-space-grotesk)] text-[22px] font-semibold text-white">
+                  Copy your MCP token now
                 </h2>
-                <p className="mt-1 text-[13px] text-white/55">
-                  Shown once. Hosted Cursor config uses{" "}
-                  <code className="text-white/80">https://pay3-api.vercel.app/mcp</code>{" "}
-                  — see{" "}
+                <p className="mt-1.5 text-[14px] text-white/60">
+                  See{" "}
                   <Link
                     href="/guide/cursor-mcp"
                     className="text-white underline underline-offset-4"
                   >
                     Cursor MCP setup
-                  </Link>
-                  .
+                  </Link>{" "}
+                  for configuration steps.
                 </p>
-                <code className="mt-3 block break-all rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-[family-name:var(--font-jetbrains-mono)] text-xs text-white/75">
-                  {mcpToken}
-                </code>
-                <pre className="mt-3 overflow-x-auto rounded-lg border border-white/10 bg-black/40 p-3 font-[family-name:var(--font-jetbrains-mono)] text-[11px] leading-relaxed text-white/70">
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={copyToken} className="btn-primary-sm">
+                  {copied ? "Copied" : "Copy token"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowJson((v) => !v)}
+                  className="btn-ghost-sm"
+                >
+                  {showJson ? "Hide JSON" : "Show JSON"}
+                </button>
+              </div>
+            </div>
+
+            <code className="mt-4 block break-all rounded-2xl border border-white/12 bg-white/[0.04] px-4 py-3 font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/90">
+              {mcpToken}
+            </code>
+
+            {showJson ? (
+              <pre className="mt-3 overflow-x-auto rounded-2xl border border-white/10 bg-black/50 p-4 font-[family-name:var(--font-jetbrains-mono)] text-[12px] leading-relaxed text-white/80">
 {`{
   "mcpServers": {
-    "pay3": {
-      "url": "https://pay3-api.vercel.app/mcp",
+    "paythree": {
+      "url": "${MCP_ENDPOINT}",
       "headers": {
         "Authorization": "Bearer ${mcpToken}"
       }
     }
   }
 }`}
-                </pre>
-                <button
-                  type="button"
-                  onClick={copyToken}
-                  className="mt-3 rounded-full border border-white/20 px-4 py-2 text-[12px] transition-colors hover:bg-white/[0.06]"
-                >
-                  {copied ? "Copied" : "Copy token"}
-                </button>
-              </div>
+              </pre>
             ) : null}
+          </section>
+        ) : null}
 
-            {error ? (
-              <p className="mt-4 text-[13px] text-red-400/90" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </article>
-    </div>
+        {error ? (
+          <p className="text-[14px] text-rose-300" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <SessionList sessions={sessions} onRevoke={revoke} />
+      </div>
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        title="Revoke all AI sessions?"
+        body="Every active MCP token will stop working immediately. You can create a new session anytime."
+        confirmLabel="Revoke all"
+        destructive
+        onConfirm={revokeAll}
+        onCancel={() => setConfirmRevokeAll(false)}
+      />
+    </PageShell>
   );
 }

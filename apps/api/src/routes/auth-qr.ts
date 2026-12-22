@@ -4,7 +4,6 @@ import { Router } from "express";
 import { Keypair } from "@stellar/stellar-sdk";
 import {
   AUTH_COOKIE,
-  AUTH_USER_COOKIE,
   buildAuthMessage,
   CHALLENGE_TTL_MS,
   QR_LOGIN_TTL_MS,
@@ -216,13 +215,7 @@ authQrRouter.post("/qr/:id/claim", async (req, res) => {
       path: "/",
       maxAge,
     });
-    res.cookie(AUTH_USER_COOKIE, user.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge,
-    });
+
 
     res.json({ user: { id: user.id, publicKey: user.publicKey } });
   } catch (err) {

@@ -1,57 +1,34 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { HorizonPaymentView, TransactionView } from "@pay3/shared";
-import { HistoryHeader } from "@/components/dashboard/HistoryHeader";
+import { EmptyState } from "@/components/dashboard/EmptyState";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
+import { SegmentedTabs } from "@/components/dashboard/SegmentedTabs";
+import { EASE_EXPO } from "@/components/motion/motion-tokens";
 import { apiFetch } from "@/lib/api";
 import { stellarExpertTxUrl } from "@/lib/network";
 import { truncateKey } from "@/lib/wallet";
 
+type HistoryTab = "transfers" | "onchain";
+
 function txStatusTone(status: string) {
   const s = status.toLowerCase();
-  if (s.includes("success") || s.includes("complete")) {
-    return "text-emerald-400/85 border-emerald-400/20 bg-emerald-500/[0.08]";
-  }
+  if (s.includes("success") || s.includes("complete")) return "status-pill--ok";
   if (s.includes("fail") || s.includes("reject") || s.includes("block")) {
-    return "text-rose-300/85 border-rose-400/20 bg-rose-500/[0.08]";
+    return "status-pill--bad";
   }
-  return "text-white/45 border-white/10 bg-white/[0.03]";
+  return "status-pill--muted";
 }
 
-function horizonTypeTone(type: string) {
-  if (type === "payment") {
-    return "text-cyan-300/80 border-cyan-400/20 bg-cyan-500/[0.08]";
-  }
-  if (type === "create_account") {
-    return "text-violet-300/80 border-violet-400/20 bg-violet-500/[0.08]";
-  }
-  return "text-white/40 border-white/10 bg-white/[0.03]";
-}
-
-function EmptyBlock({ message }: { message: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-white/[0.1] bg-white/[0.02] px-4 py-8 text-center">
-      <p className="text-[13px] text-white/45">{message}</p>
-    </div>
-  );
-}
-
-function SectionLabel({ children, count }: { children: React.ReactNode; count?: number }) {
-  return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <p className="font-[family-name:var(--font-jetbrains-mono)] text-[9px] uppercase tracking-[0.16em] text-white/38">
-        {children}
-      </p>
-      {count != null ? (
-        <span className="font-[family-name:var(--font-jetbrains-mono)] text-[10px] tabular-nums text-white/32">
-          {count}
-        </span>
-      ) : null}
-    </div>
-  );
+function formatLabel(value: string) {
+  return value.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 }
 
 export default function HistoryPage() {
+  const [tab, setTab] = useState<HistoryTab>("transfers");
   const [payments, setPayments] = useState<HorizonPaymentView[]>([]);
   const [transactions, setTransactions] = useState<TransactionView[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -74,139 +51,138 @@ export default function HistoryPage() {
   }, []);
 
   return (
-    <div data-dash-reveal className="history-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <HistoryHeader
-          pay3Count={loading ? null : transactions.length}
-          horizonCount={loading ? null : payments.length}
-        />
+    <PageShell>
+      <PageHeader
+        eyebrow="Ledger"
+        title="History"
+        description="Every transfer made by your AI sessions alongside raw on-chain Horizon activity."
+        stats={[
+          { label: "Transfers", value: loading ? "—" : transactions.length },
+          { label: "On-chain", value: loading ? "—" : payments.length },
+        ]}
+      />
 
-        <div className="grid lg:grid-cols-2">
-          <div
-            className="relative border-b border-white/[0.07] px-6 py-8 md:px-10 lg:border-b-0 lg:border-r lg:border-white/[0.07]"
-            data-overview-block
-          >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(34,211,238,0.05),transparent_55%)]"
-              aria-hidden
-            />
-            <div className="relative">
-              <SectionLabel count={transactions.length}>Pay3 transfers</SectionLabel>
+      <div className="px-6 py-8 md:px-10">
+        <div className="mb-6">
+          <SegmentedTabs<HistoryTab>
+            layoutId="history-tab"
+            ariaLabel="History view"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: "transfers", label: "App transfers", count: loading ? null : transactions.length },
+              { id: "onchain", label: "On-chain activity", count: loading ? null : payments.length },
+            ]}
+          />
+        </div>
 
+        <AnimatePresence mode="wait">
+          {tab === "transfers" ? (
+            <motion.div
+              key="transfers"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+            >
               {loading ? (
-                <p className="font-[family-name:var(--font-jetbrains-mono)] text-[11px] uppercase tracking-[0.12em] text-white/35">
-                  Loading…
-                </p>
+                <EmptyState title="Loading transfers…" />
               ) : transactions.length === 0 ? (
-                <EmptyBlock message="No Pay3 transfers yet." />
+                <EmptyState
+                  title="No transfers yet"
+                  description="Approved and auto-executed session transfers will appear here."
+                />
               ) : (
-                <div className="session-list-scroll max-h-[24rem] rounded-lg border border-white/[0.07] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                  <ul className="divide-y divide-white/[0.06]">
-                    {transactions.map((t) => (
-                      <li
-                        key={t.id}
-                        className="px-3 py-3 transition-colors hover:bg-white/[0.02]"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-semibold text-white/88">
-                                {t.amount} {t.asset}
-                              </p>
-                              <span
-                                className={`rounded-full border px-1.5 py-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[8px] uppercase tracking-[0.1em] ${txStatusTone(t.status)}`}
-                              >
-                                {t.status}
-                              </span>
-                            </div>
-                            <p className="mt-1 font-[family-name:var(--font-jetbrains-mono)] text-[9px] text-white/35">
-                              {new Date(t.createdAt).toLocaleString()}
-                              {t.policyDecision
-                                ? ` · ${t.policyDecision.replace(/_/g, " ")}`
-                                : ""}
-                            </p>
-                          </div>
-                          {t.stellarTransactionHash ? (
-                            <a
-                              href={stellarExpertTxUrl(t.stellarTransactionHash)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="shrink-0 font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-cyan-400/75 underline-offset-2 hover:text-cyan-300/90 hover:underline"
-                            >
-                              {truncateKey(t.stellarTransactionHash)}
-                            </a>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="px-6 py-8 md:px-9 md:py-9" data-overview-block>
-            <SectionLabel count={payments.length}>
-              Horizon · allocation account
-            </SectionLabel>
-
-            {loading ? (
-              <p className="font-[family-name:var(--font-jetbrains-mono)] text-[11px] uppercase tracking-[0.12em] text-white/35">
-                Loading…
-              </p>
-            ) : message && payments.length === 0 ? (
-              <EmptyBlock message={message} />
-            ) : payments.length === 0 ? (
-              <EmptyBlock message="No Horizon activity yet." />
-            ) : (
-              <div className="session-list-scroll max-h-[24rem] rounded-lg border border-white/[0.07] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                <ul className="divide-y divide-white/[0.06]">
-                  {payments.map((p) => (
+                <ul className="space-y-3">
+                  {transactions.map((t) => (
                     <li
-                      key={p.id}
-                      className="px-3 py-3 transition-colors hover:bg-white/[0.02]"
+                      key={t.id}
+                      className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {p.amount ? (
-                              <p className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-semibold text-white/88">
-                                {p.amount} {p.asset ?? "XLM"}
-                              </p>
-                            ) : (
-                              <p className="font-[family-name:var(--font-space-grotesk)] text-[14px] font-semibold capitalize text-white/88">
-                                {p.type.replace(/_/g, " ")}
-                              </p>
-                            )}
-                            <span
-                              className={`rounded-full border px-1.5 py-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[8px] uppercase tracking-[0.1em] ${horizonTypeTone(p.type)}`}
-                            >
-                              {p.type.replace(/_/g, " ")}
-                            </span>
-                          </div>
-                          <p className="mt-1 font-[family-name:var(--font-jetbrains-mono)] text-[9px] text-white/35">
-                            {new Date(p.createdAt).toLocaleString()}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <p className="font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold tabular-nums text-white">
+                            {t.amount} {t.asset}
                           </p>
+                          <span className={`status-pill ${txStatusTone(t.status)}`}>
+                            {formatLabel(t.status)}
+                          </span>
                         </div>
-                        {p.transactionHash ? (
-                          <a
-                            href={stellarExpertTxUrl(p.transactionHash)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="shrink-0 font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-cyan-400/75 underline-offset-2 hover:text-cyan-300/90 hover:underline"
-                          >
-                            {truncateKey(p.transactionHash)}
-                          </a>
-                        ) : null}
+                        <p className="mt-1.5 text-[13px] text-white/55">
+                          {new Date(t.createdAt).toLocaleString()}
+                          {t.policyDecision
+                            ? ` · ${formatLabel(t.policyDecision)}`
+                            : ""}
+                        </p>
                       </div>
+                      {t.stellarTransactionHash ? (
+                        <a
+                          href={stellarExpertTxUrl(t.stellarTransactionHash)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-ghost-sm font-[family-name:var(--font-jetbrains-mono)] text-[12px]"
+                        >
+                          {truncateKey(t.stellarTransactionHash)} ↗
+                        </a>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
-          </div>
-        </div>
-      </article>
-    </div>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="onchain"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+            >
+              {loading ? (
+                <EmptyState title="Loading on-chain activity…" />
+              ) : payments.length === 0 ? (
+                <EmptyState
+                  title={message ?? "No on-chain activity yet"}
+                  description="Deposits and payments involving your smart account appear here."
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {payments.map((p) => (
+                    <li
+                      key={p.id}
+                      className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <p className="font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold tabular-nums text-white">
+                            {p.amount ? `${p.amount} ${p.asset ?? "XLM"}` : formatLabel(p.type)}
+                          </p>
+                          <span className="status-pill status-pill--muted">
+                            {formatLabel(p.type)}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[13px] text-white/55">
+                          {new Date(p.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      {p.transactionHash ? (
+                        <a
+                          href={stellarExpertTxUrl(p.transactionHash)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-ghost-sm font-[family-name:var(--font-jetbrains-mono)] text-[12px]"
+                        >
+                          {truncateKey(p.transactionHash)} ↗
+                        </a>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </PageShell>
   );
 }

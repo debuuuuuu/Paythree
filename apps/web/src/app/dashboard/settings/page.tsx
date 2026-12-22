@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SettingsHeader } from "@/components/dashboard/SettingsHeader";
 import { ConfirmDialog } from "@/components/dashboard/ConfirmDialog";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
 import { apiFetch } from "@/lib/api";
-
 import { IS_MAINNET } from "@/lib/network";
 
 export default function SettingsPage() {
@@ -38,94 +38,94 @@ export default function SettingsPage() {
   }
 
   return (
-    <div data-dash-reveal className="settings-page mx-auto max-w-5xl">
-      <article className="overview-sheet overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-[#0e0e10]">
-        <SettingsHeader />
+    <PageShell>
+      <PageHeader
+        eyebrow="Configuration"
+        title="Settings"
+        description="Network details, MCP endpoint overview, and emergency kill switch."
+      />
 
-        <div className="space-y-8 px-6 py-8 md:px-10">
-          <section
-            className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-6"
-            data-overview-block
-          >
-            <h2 className="font-[family-name:var(--font-space-grotesk)] text-lg font-semibold text-white/90">
-              Network & MCP
-            </h2>
-            <dl className="mt-4 space-y-3 font-[family-name:var(--font-jetbrains-mono)] text-[11px]">
-              <div className="flex flex-wrap justify-between gap-2 border-b border-white/[0.06] pb-2">
-                <dt className="text-white/35">Stellar network</dt>
-                <dd className={IS_MAINNET ? "text-emerald-300/80" : "text-white/70"}>
+      <div className="space-y-6 px-6 py-8 md:px-10">
+        <section className="glass-panel rounded-[24px] p-6 md:p-8">
+          <h2 className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold text-white">
+            Network & MCP
+          </h2>
+          <dl className="mt-5 divide-y divide-white/10 text-[14px]">
+            <div className="flex flex-wrap justify-between gap-3 py-3">
+              <dt className="text-white/55">Stellar network</dt>
+              <dd className="font-medium text-white">
+                <span
+                  className={`status-pill ${IS_MAINNET ? "status-pill--ok" : "status-pill--muted"}`}
+                >
                   {IS_MAINNET ? "Mainnet" : "Testnet"}
-                </dd>
-              </div>
-              <div className="flex flex-wrap justify-between gap-2 border-b border-white/[0.06] pb-2">
-                <dt className="text-white/35">MCP endpoint</dt>
-                <dd className="text-white/65">/mcp (Bearer session token)</dd>
-              </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <dt className="text-white/35">Tools</dt>
-                <dd className="max-w-md text-right text-white/55">
-                  balance · transfer · history · swap quote · execute swap ·
-                  x402_fetch
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-[12px] leading-relaxed text-white/40">
-              Docs:{" "}
-              <a
-                href="https://pay3.mintlify.site"
-                className="text-white/60 underline-offset-2 hover:underline"
-                target="_blank"
-                rel="noreferrer"
-              >
-                pay3.mintlify.site
-              </a>
-              {" · "}
-              x402 demo:{" "}
-              <code className="text-white/50">GET /demo/x402/insight</code>
-            </p>
-          </section>
-
-          <section
-            className="rounded-xl border border-red-500/25 bg-red-500/[0.04] p-6"
-            data-overview-block
-          >
-            <h2 className="font-[family-name:var(--font-space-grotesk)] text-lg font-semibold text-red-200">
-              Emergency — revoke all AI access
-            </h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-white/55">
-              Kills every active AI session and invalidates MCP tokens immediately.
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setConfirmRevoke(true)}
-              className="mt-4 rounded-lg border border-red-400/50 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-100 hover:bg-red-500/25 disabled:opacity-50"
+                </span>
+              </dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-3 py-3">
+              <dt className="text-white/55">MCP endpoint</dt>
+              <dd className="font-[family-name:var(--font-jetbrains-mono)] text-[13px] text-white/85">
+                /mcp (Bearer session token)
+              </dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-3 py-3">
+              <dt className="text-white/55">Available tools</dt>
+              <dd className="max-w-md text-right text-white/80">
+                balance · transfer · history · swap quote · execute swap · x402
+                fetch · recovery
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-5 text-[13px] text-white/55">
+            Docs:{" "}
+            <a
+              href="https://pay3.mintlify.site"
+              className="text-white underline underline-offset-4"
+              target="_blank"
+              rel="noreferrer"
             >
-              {busy ? "Revoking…" : "Revoke all AI access"}
-            </button>
-            {message ? (
-              <p className="mt-3 text-sm text-white/70" role="status">
-                {message}
-              </p>
-            ) : null}
-            {error ? (
-              <p className="mt-3 text-sm text-red-400/90" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </section>
-        </div>
-      </article>
+              pay3.mintlify.site
+            </a>
+          </p>
+        </section>
+
+        <section className="glass-panel rounded-[24px] border-rose-400/25 p-6 md:p-8">
+          <h2 className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold text-rose-100">
+            Emergency — revoke all AI access
+          </h2>
+          <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-white/60">
+            Immediately terminates every active AI session and invalidates all
+            MCP tokens. Your wallet funds stay safe.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirmRevoke(true)}
+            className="mt-5 inline-flex min-h-10 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/15 px-5 py-2 text-[14px] font-medium text-rose-100 transition-colors hover:bg-rose-500/25 disabled:opacity-50"
+          >
+            {busy ? "Revoking…" : "Revoke all AI access"}
+          </button>
+          {message ? (
+            <p className="mt-4 text-[14px] text-white/80" role="status">
+              {message}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="mt-4 text-[14px] text-rose-300" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </section>
+      </div>
 
       <ConfirmDialog
         open={confirmRevoke}
         title="Revoke all AI sessions?"
-        body="MCP tokens stop working immediately. Create new sessions to reconnect."
+        body="MCP tokens stop working immediately. Create new sessions whenever you want to reconnect."
         confirmLabel="Revoke all"
         destructive
         onCancel={() => setConfirmRevoke(false)}
         onConfirm={() => void revokeAllAiAccess()}
       />
-    </div>
+    </PageShell>
   );
 }

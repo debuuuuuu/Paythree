@@ -4,6 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "@/lib/gsap";
 import { useRef, useState } from "react";
 import { FAQ_ITEMS } from "@/lib/content";
+import { SectionAtmosphere } from "./SectionAtmosphere";
 
 export function FAQ() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -11,41 +12,50 @@ export function FAQ() {
 
   useGSAP(
     () => {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       gsap.from("[data-faq-header]", {
-        y: 30,
+        y: reduced ? 0 : 24,
         opacity: 0,
-        duration: 0.7,
-        scrollTrigger: { trigger: sectionRef.current, start: "top 80%" },
+        duration: reduced ? 0.2 : 0.65,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: sectionRef.current, start: "top 82%" },
       });
 
-      gsap.utils.toArray<HTMLElement>("[data-faq-item]").forEach((item, i) => {
-        gsap.from(item, {
-          y: 20,
-          opacity: 0,
-          duration: 0.5,
-          delay: i * 0.05,
-          scrollTrigger: { trigger: item, start: "top 92%" },
-        });
+      gsap.from("[data-faq-item]", {
+        y: reduced ? 0 : 16,
+        opacity: 0,
+        duration: reduced ? 0.2 : 0.45,
+        stagger: reduced ? 0 : 0.04,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: sectionRef.current, start: "top 75%" },
       });
     },
     { scope: sectionRef }
   );
 
   return (
-    <section ref={sectionRef} className="relative overflow-hidden bg-black py-24 md:py-32">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-white/[0.04] to-transparent" />
+    <section
+      ref={sectionRef}
+      className="relative overflow-hidden bg-[#050506] py-24 text-white md:py-32"
+    >
+      <SectionAtmosphere glow="center" />
 
-      <div className="relative mx-auto max-w-3xl px-6 md:px-12">
+      <div className="relative mx-auto max-w-4xl px-6 md:px-12">
         <div data-faq-header className="text-center">
-          <h2 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
+          <p className="text-[12px] font-medium tracking-wide text-white/50">
+            Questions
+          </p>
+          <h2 className="mt-2 font-display text-[clamp(2.1rem,4.5vw,3.2rem)] font-bold tracking-[-0.04em]">
             Frequently Asked Questions
           </h2>
-          <p className="mt-4 text-white/45">
-            Common questions about Pay3&apos;s AI-native financial infrastructure.
+          <p className="mt-3 text-[16px] text-white/55">
+            Common questions about Pay3&apos;s AI-native payment controls.
           </p>
         </div>
 
-        <div className="mt-14 divide-y divide-white/10 border-y border-white/10">
+        <div className="glass-sheet mt-12 divide-y divide-white/10 overflow-hidden rounded-[28px] border border-white/12 px-6 md:px-8">
           {FAQ_ITEMS.map((item, i) => {
             const isOpen = openIndex === i;
             const panelId = `faq-panel-${i}`;
@@ -66,9 +76,11 @@ export function FAQ() {
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                 >
-                  <span className="font-display text-lg font-semibold">{item.q}</span>
+                  <span className="font-display text-[17px] font-semibold text-white">
+                    {item.q}
+                  </span>
                   <svg
-                    className="faq-chevron shrink-0 text-white/50"
+                    className="faq-chevron shrink-0 text-white/55"
                     width="16"
                     height="16"
                     viewBox="0 0 16 16"
@@ -91,7 +103,9 @@ export function FAQ() {
                   style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
                 >
                   <div className="overflow-hidden">
-                    <p className="pb-5 text-sm leading-relaxed text-white/50">{item.a}</p>
+                    <p className="pb-5 text-[15px] leading-relaxed text-white/60">
+                      {item.a}
+                    </p>
                   </div>
                 </div>
               </div>
