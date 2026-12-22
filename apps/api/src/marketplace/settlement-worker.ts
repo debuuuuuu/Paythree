@@ -6,6 +6,7 @@ import { reconcileSettlement, refundExpiredAsOperator } from "./settlement-servi
 if (process.env.PAY3_ESCROW_WORKER_ENABLED !== "true" || process.env.PAY3_ESCROW_NETWORK !== "testnet")
   throw new Error("Testnet settlement worker is disabled");
 let stopping = false;
+let started = false;
 process.on("SIGTERM", () => { stopping = true; });
 process.on("SIGINT", () => { stopping = true; });
 try {
@@ -15,6 +16,10 @@ try {
         where: { executionState: "RUNNING", executionAt: { lt: new Date(Date.now() - 120000) } },
         data: { executionState: "UNKNOWN" },
       });
+      if (!started) {
+        console.log("Testnet settlement worker connected to PostgreSQL");
+        started = true;
+      }
       const pending = await prisma.marketplaceSettlementAttempt.findMany({
         where: { activeKey: { not: null } }, select: { jobId: true }, orderBy: { updatedAt: "asc" }, take: 50,
       });

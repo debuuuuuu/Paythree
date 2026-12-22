@@ -7,14 +7,20 @@ remains blocked by the security and operations work below.
 
 ## Hosting
 
-Use Vercel for `apps/web`, Railway for the API container and a separate
-persistent settlement worker, and managed PostgreSQL such as Neon. Railway's
-legacy config-as-code is being deprecated. Configure the two services in
-the hosting dashboard and verify their effective settings. The API uses the
-root Dockerfile and `/health` health check. The worker uses the same image
-with start command `npm run worker:settlement -w @pay3/api`. Enable
-`PAY3_ESCROW_WORKER_ENABLED=true` on the worker only. MCP is served by the
-API at `/mcp` over HTTPS.
+The Vercel staging release uses separate projects for the website and API,
+with a dedicated Neon database linked to the API. The API serves both REST
+and hosted MCP at `/mcp`. The same Vercel project runs the settlement worker
+as a Daemon using the repository Dockerfile. The worker polls every 15
+seconds and shares the API's database and testnet escrow configuration.
+Vercel runs daemons on production deployments of the dedicated staging project.
+
+From the committed release checkout, run
+`node scripts/deploy-api-vercel.mjs <new-upload-directory>` to prepare the API
+and worker. Deploy that directory to the staging API project with Vercel CLI.
+Deploy the repository root to the staging web project using `vercel.json`.
+Configure environment variables on the corresponding Vercel projects.
+After deployment, check the API's `/health`, the web proxy at `/api/health`,
+and the settlement Daemon status with `vercel daemons inspect settlement`.
 
 ## Configure staging
 
@@ -32,7 +38,9 @@ API at `/mcp` over HTTPS.
 - Set the Stellar network, Horizon and RPC URLs consistently to testnet.
   Configure `PAY3_ESCROW_NETWORK=testnet`, the dedicated deployed escrow
   `PAY3_ESCROW_CONTRACT_ID` and `PAY3_ESCROW_VERIFIER_SECRET` on API and
-  worker. Fund the verifier for testnet fees. See [testnet settlement](TESTNET_SETTLEMENT.md).
+  worker. Set `PAY3_ESCROW_WORKER_ENABLED=true` for the Daemon. With the shared
+  Vercel project environment, only the worker entry point uses that flag.
+  Fund the verifier for testnet fees. See [testnet settlement](TESTNET_SETTLEMENT.md).
 - Configure trusted recovery URLs if using x402 recovery. Never commit keys,
   tokens, or database URLs. Use separate staging and production credentials.
 

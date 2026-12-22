@@ -13,5 +13,14 @@
       }
     }
   ],
-  "routes": [{ "src": "/(.*)", "dest": "api/index.js" }]
+  "routes": [{ "src": "/(.*)", "dest": "api/index.js" }],
+  "daemons": {
+    "settlement": {
+      "root": "worker",
+      "entrypoint": "Dockerfile",
+      "command": ["node", "--import", "tsx", "apps/api/dist/marketplace/settlement-worker.js"],
+      "instances": { "iad1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } }
+    }
+  }
 }

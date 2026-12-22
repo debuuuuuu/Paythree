@@ -65,15 +65,15 @@ Set these on the API and the separate worker through the secret manager:
 - `DATABASE_URL` and `DIRECT_URL` to the staging PostgreSQL connections
 
 The web must use the testnet passphrase and point its API proxy to this
-staging API. Deploy the API over HTTPS, and run a separate persistent worker
-with `npm run worker:settlement -w @pay3/api` after building the API.
+staging API. Follow the [Vercel release guide](RELEASE_HANDOFF.md) to deploy
+the API and the settlement Daemon. For a standalone install, run the
+persistent worker with `npm run worker:settlement -w @pay3/api` after building.
 The worker requires a funded verifier account for fees. Monitor its logs and
 unresolved attempts. Keep the verifier secret out of the website and MCP.
 
-Apply reviewed migrations with `npm run db:migrate` to an existing baselined
-database after backup. The repository's first migration alters pre-existing
-tables, so a completely empty database needs a reviewed baseline first.
-Do not run `db push` against production.
+Apply the migrations to an empty staging database with `npm run db:migrate`.
+For an existing database, back it up and review its schema and migration
+history before applying migrations.
 
 ## Test evidence
 

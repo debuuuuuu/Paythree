@@ -13,7 +13,7 @@ const r = spawnSync(
   [
     "--yes",
     "esbuild",
-    "apps/api/src/app.ts",
+    "apps/api/src/index.ts",
     "--bundle",
     "--platform=node",
     "--target=node20",
