@@ -18,7 +18,7 @@ For Stellar testnet, set the network, RPC and Horizon configuration to testnet, 
 
 ## Deployment
 
-Deploy this branch with the Railway CLI from the repository root, linked to the intended isolated testnet environment. The Dockerfile builds the web and API and starts the database, applies migrations, and runs the processes. Confirm the volume is attached before starting. Check the deployment logs for successful migrations and the settlement worker's PostgreSQL connection.
+Deploy this branch with the Railway CLI from the repository root, linked to the intended isolated testnet environment. Set `RAILWAY_DOCKERFILE_PATH=Dockerfile.railway` on the Railway service. The `Dockerfile.railway` builds the web and API and starts the database, applies migrations, and runs the processes. Confirm the volume is attached before starting. Check the deployment logs for successful migrations and the settlement worker's PostgreSQL connection.
 
 Use the website to connect a testnet wallet and create a scoped MCP session. The session page displays the public MCP endpoint and a token shown once. Do not publish the token. Provider endpoint ownership checks require control of a public DNS domain. Test escrow funding, verification, release and refund with separate testnet wallets before considering mainnet.
 
