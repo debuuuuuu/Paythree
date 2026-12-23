@@ -16,7 +16,6 @@ import {
   signTransactionWithFreighter,
 } from "@/lib/wallet";
 
-const MCP_ENDPOINT = process.env.NEXT_PUBLIC_MCP_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:4000/mcp" : "https://YOUR-PAYTHREE-API/mcp");
 
 const DEFAULT_RULES: SessionPolicyRules = {
   durationHours: 24,
@@ -48,6 +47,8 @@ type Preview = {
 };
 
 export default function SessionsPage() {
+  const [mcpEndpoint, setMcpEndpoint] = useState("");
+  useEffect(() => { setMcpEndpoint(window.location.origin + "/mcp"); }, []);
   const [sessions, setSessions] = useState<SessionView[]>([]);
   const [step, setStep] = useState<Step>("list");
   const [clientType, setClientType] = useState("claude");
@@ -558,7 +559,7 @@ export default function SessionsPage() {
 {`{
   "mcpServers": {
     "paythree": {
-      "url": "${MCP_ENDPOINT}",
+      "url": "${mcpEndpoint}",
       "headers": {
         "Authorization": "Bearer ${mcpToken}"
       }

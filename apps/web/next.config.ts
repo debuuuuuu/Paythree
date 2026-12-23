@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
       "mcp",
       "health",
     ];
-    return routes
+    return [{ source: "/mcp", destination: `${apiOrigin}/mcp` }].concat(routes
       .map((route) => ({
         source: `/api/${route}/:path*`,
         destination: `${apiOrigin}/${route}/:path*`,
@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
           source: `/api/${route}`,
           destination: `${apiOrigin}/${route}`,
         }))
-      );
+      ));
   },
 };
 

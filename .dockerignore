@@ -11,3 +11,5 @@
 .release-*
 transfer-out.json
 .cursor/mcp.json
+
+.railway
