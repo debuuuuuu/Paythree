@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 
-type Listing = { id: string; title: string; endpointUrl: string; priceXlm: string; status: string; verifiedAt: string | null; endpointCheckedAt: string | null };
+type Listing = { id: string; title: string; endpointUrl: string; priceXlm: string; status: string; monitorStatus: string; monitorCheckedAt: string | null; ready: boolean; verifiedAt: string | null; endpointCheckedAt: string | null };
 type Challenge = { name: string; value: string; expiresAt: string };
 const field = "mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-3 text-sm text-white outline-none focus:border-teal-300";
 const button = "rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50";
@@ -108,7 +108,8 @@ export default function ProviderServices() {
                 <span className="text-xs text-white/55">{row.status}</span>
               </div>
               <p className="mt-2 break-all text-xs text-white/50">{row.endpointUrl}</p>
-              <p className="mt-3 text-sm text-white/75">{row.priceXlm} XLM · {row.verifiedAt ? "Domain verified" : "Domain unverified"} · {row.endpointCheckedAt ? "Endpoint reachable" : "Endpoint unchecked"}</p>
+              <p className="mt-3 text-sm text-white/75">{row.priceXlm} XLM · {row.ready ? "DNS and HTTPS recently checked" : row.monitorStatus === "DNS_FAILED" ? "DNS check failed" : row.monitorStatus === "HTTPS_FAILED" ? "HTTPS check failed" : "Verification required"}</p>
+              <p className="mt-1 text-xs text-white/45">Last check · {row.monitorCheckedAt ? new Date(row.monitorCheckedAt).toLocaleString() : "Never"}</p>
               {row.status === "ACTIVE" && <div className="mt-4 flex flex-wrap gap-2">
                 <button disabled={busy} className={button} onClick={() => void action(row.id, "verification")}>Verify domain</button>
                 {row.verifiedAt && <button disabled={busy} className={button} onClick={() => void action(row.id, "check-endpoint")}>Check endpoint</button>}

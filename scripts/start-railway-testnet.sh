@@ -1,5 +1,11 @@
 #!/bin/sh
 set -eu
+cleanup() { :; }
+if [ -n "${PAY3_EXTERNAL_DATABASE_URL:-}" ]; then
+  : "${PAY3_EXTERNAL_DIRECT_URL:?Set the unpooled PostgreSQL connection string}"
+  export DATABASE_URL="$PAY3_EXTERNAL_DATABASE_URL"
+  export DIRECT_URL="$PAY3_EXTERNAL_DIRECT_URL"
+else
 : "${PAY3_LOCAL_DB_PASSWORD:?Missing database password}"
 export PGDATA=/var/lib/postgresql/data/paythree
 mkdir -p "$PGDATA"
@@ -24,6 +30,7 @@ if ! "$PG_BIN/psql" -h /tmp -U paythree -d postgres -tAc "SELECT 1 FROM pg_datab
 fi
 export DATABASE_URL="postgresql://paythree:$PAY3_LOCAL_DB_PASSWORD@127.0.0.1:5432/paythree?schema=public"
 export DIRECT_URL="$DATABASE_URL"
+fi
 npm run db:migrate
 node scripts/railway-testnet-services.mjs &
 app_pid=$!

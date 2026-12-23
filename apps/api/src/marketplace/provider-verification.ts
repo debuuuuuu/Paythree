@@ -45,7 +45,8 @@ export async function checkVerification(
   const updated = await prisma.marketplaceListing.updateMany({
     where: { id, providerId, status: "ACTIVE", verificationToken: listing.verificationToken,
       verificationExpiresAt: { gt: verifiedAt } },
-    data: { verifiedAt, verificationToken: null, verificationExpiresAt: null },
+    data: { verifiedAt, verifiedDnsValue: record.value, verificationToken: null, verificationExpiresAt: null,
+      endpointCheckedAt: null, monitorStatus: "UNCHECKED", monitorCheckedAt: null },
   });
   if (!updated.count) throw new CatalogError("Challenge changed or expired", 409);
   return { verifiedAt };

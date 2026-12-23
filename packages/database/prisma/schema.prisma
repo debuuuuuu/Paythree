@@ -274,6 +274,9 @@ model MarketplaceListing {
   verifiedAt DateTime?
   endpointProbeStartedAt DateTime?
   endpointCheckedAt DateTime?
+  verifiedDnsValue String?
+  monitorStatus String @default("UNCHECKED")
+  monitorCheckedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

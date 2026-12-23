@@ -2,6 +2,7 @@ import "../env.js";
 import { setTimeout } from "node:timers/promises";
 import { prisma } from "@pay3/database";
 import { reconcileSettlement, refundExpiredAsOperator } from "./settlement-service.js";
+import { refreshDueListings } from "./listing-monitor.js";
 
 const pollDelayMs = 5000;
 const reconciliationConcurrency = 5;
@@ -12,6 +13,7 @@ if (process.env.PAY3_ESCROW_WORKER_ENABLED !== "true" || process.env.PAY3_ESCROW
 const shutdown = new AbortController();
 const { signal } = shutdown;
 let started = false;
+let nextMonitorAt = 0;
 process.once("SIGTERM", () => shutdown.abort());
 process.once("SIGINT", () => shutdown.abort());
 try {
@@ -24,6 +26,10 @@ try {
       if (!started) {
         console.log("Testnet settlement worker connected to PostgreSQL");
         started = true;
+      }
+      if (Date.now() >= nextMonitorAt) {
+        nextMonitorAt = Date.now() + 5 * 60 * 1000;
+        try { await refreshDueListings(); } catch { console.error("Listing monitoring cycle failed"); }
       }
       const pending = await prisma.marketplaceSettlementAttempt.findMany({
         where: { activeKey: { not: null } }, select: { jobId: true }, orderBy: { updatedAt: "asc" }, take: 50,

@@ -3,7 +3,7 @@ import { isSessionActive } from "@pay3/session-manager";
 import {
   Address, BASE_FEE, Keypair, Networks, StrKey, Transaction, TransactionBuilder, rpc,
 } from "@stellar/stellar-sdk";
-import { CatalogError } from "./catalog-core.js";
+import { CatalogError, isListingReady } from "./catalog-core.js";
 import { escrowTerms, fundEscrowOperation, settlementOperation, type EscrowTerms } from "./escrow-adapter.js";
 import { verifyPngEvidence } from "./png-evidence.js";
 import { callProvider } from "./provider-execution.js";
@@ -65,16 +65,14 @@ function positiveDecimal(value: unknown): Prisma.Decimal {
 async function binding(jobId: string, userId: string) {
   const job = await jobFor(userId, jobId, "buyer");
   const { contractId } = config();
-  if (job.status !== "DRAFT" || !job.listing.verifiedAt || !job.listing.endpointCheckedAt ||
-      job.listing.status !== "ACTIVE") fail("A verified active listing is required");
+  if (job.status !== "DRAFT" || !isListingReady(job.listing)) fail("A freshly checked active listing is required");
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "MarketplaceJob" WHERE "id" = ${jobId} FOR UPDATE`;
     const current = await tx.marketplaceJob.findUnique({ where: { id: jobId } });
     if (!current || current.status !== "DRAFT") fail("Job is no longer a draft");
     await tx.$queryRaw`SELECT "id" FROM "MarketplaceListing" WHERE "id" = ${job.listingId} FOR SHARE`;
     const listing = await tx.marketplaceListing.findUnique({ where: { id: job.listingId } });
-    if (!listing?.verifiedAt || !listing.endpointCheckedAt || listing.status !== "ACTIVE")
-      fail("A verified active listing is required");
+    if (!listing || !isListingReady(listing)) fail("A freshly checked active listing is required");
     await tx.$queryRaw`SELECT "id" FROM "AiSession" WHERE "id" = ${job.sessionId} FOR UPDATE`;
     const session = await tx.aiSession.findFirst({
       where: { id: job.sessionId, userId }, include: { policy: true },

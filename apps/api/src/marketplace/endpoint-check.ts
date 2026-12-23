@@ -59,14 +59,20 @@ export async function checkEndpoint(
 ) {
   const listing = await prisma.marketplaceListing.findFirst({ where: { id, providerId, status: "ACTIVE" } });
   if (!listing) throw new CatalogError("Listing not found", 404);
-  if (!listing.verifiedAt) throw new CatalogError("Verify domain ownership first", 409);
+  if (!listing.verifiedAt || !listing.verifiedDnsValue) throw new CatalogError("Verify domain ownership first", 409);
   const now = new Date();
   const reserved = await prisma.marketplaceListing.updateMany({
     where: { id, providerId, status: "ACTIVE", verifiedAt: { not: null },
       OR: [{ endpointProbeStartedAt: null }, { endpointProbeStartedAt: { lt: new Date(now.getTime() - 60000) } }] },
-    data: { endpointProbeStartedAt: now, endpointCheckedAt: null },
+    data: { endpointProbeStartedAt: now, endpointCheckedAt: null, monitorStatus: "UNCHECKED" },
   });
   if (!reserved.count) throw new CatalogError("Wait one minute before checking again", 429);
+  if (probe === probeEndpoint) {
+    const { refreshListingHealth } = await import("./listing-monitor.js");
+    const status = await refreshListingHealth(id);
+    if (status !== "HEALTHY") throw new CatalogError("DNS or HTTPS verification failed", 409);
+    return { checkedAt: new Date() };
+  }
   await probe(listing.endpointUrl);
   const checkedAt = new Date();
   const updated = await prisma.marketplaceListing.updateMany({

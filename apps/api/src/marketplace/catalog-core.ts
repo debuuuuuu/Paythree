@@ -43,6 +43,8 @@ export type ListingIntent = ReturnType<typeof parseListing>;
 export type ListingRecord = Omit<ListingIntent, "requestKey" | "intentDigest"> & {
   id: string; providerId: string; requestKey: string; intentDigest: string;
   status: string; createdAt: Date; updatedAt: Date; verifiedAt?: Date | null; endpointCheckedAt?: Date | null;
+  monitorStatus?: string; monitorCheckedAt?: Date | null; verifiedDnsValue?: string | null;
+  successfulApiCalls?: number; lastSuccessfulApiCallAt?: Date | null;
 };
 export type CatalogStore = {
   claim: (providerId: string, intent: ListingIntent) => Promise<ListingRecord>;
@@ -50,12 +52,21 @@ export type CatalogStore = {
   archive: (providerId: string, id: string) => Promise<boolean>;
 };
 
+export const MONITOR_MAX_AGE_MS = 30 * 60 * 1000;
+
+export function isListingReady(row: { status: string; verifiedAt?: Date | null; endpointCheckedAt?: Date | null;
+  verifiedDnsValue?: string | null; monitorStatus?: string; monitorCheckedAt?: Date | null }, now = Date.now()) {
+  const age = row.monitorCheckedAt ? now - row.monitorCheckedAt.getTime() : Infinity;
+  return row.status === "ACTIVE" && !!row.verifiedDnsValue && !!row.verifiedAt && !!row.endpointCheckedAt &&
+    row.monitorStatus === "HEALTHY" && age >= 0 && age <= MONITOR_MAX_AGE_MS;
+}
+
 export function listingView(row: ListingRecord) {
   // Explicit projection keeps verification challenges and internal keys private.
   const { id, providerId, title, description, endpointUrl, priceXlm, width, height,
     status, createdAt, updatedAt, verifiedAt, endpointCheckedAt } = row;
   return { id, providerId, title, description, endpointUrl, priceXlm, width, height,
-    status, createdAt, updatedAt, verifiedAt: verifiedAt ?? null, endpointCheckedAt: endpointCheckedAt ?? null, category: "banner_png" as const };
+    status, createdAt, updatedAt, verifiedAt: verifiedAt ?? null, endpointCheckedAt: endpointCheckedAt ?? null, monitorStatus: row.monitorStatus ?? "UNCHECKED", monitorCheckedAt: row.monitorCheckedAt ?? null, ready: isListingReady(row), successfulApiCalls: row.successfulApiCalls ?? 0, lastSuccessfulApiCallAt: row.lastSuccessfulApiCallAt ?? null, category: "banner_png" as const };
 }
 
 export function createCatalog(store: CatalogStore) {

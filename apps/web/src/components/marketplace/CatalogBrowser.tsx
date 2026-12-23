@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { DraftForm } from "./DraftForm";
 
 type Listing = {
-  id: string; title: string; description: string; endpointUrl: string; verifiedAt?: string | null; endpointCheckedAt?: string | null; priceXlm: string; width: number; height: number;
+  id: string; providerId: string; monitorStatus: string; monitorCheckedAt: string | null; ready: boolean; successfulApiCalls: number; lastSuccessfulApiCallAt: string | null; title: string; description: string; endpointUrl: string; verifiedAt?: string | null; endpointCheckedAt?: string | null; priceXlm: string; width: number; height: number;
 };
 
 export function CatalogBrowser() {
@@ -22,7 +22,11 @@ export function CatalogBrowser() {
     } catch { setError(true); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return listings.filter(item => (item.title + " " + item.description).toLowerCase().includes(q));
@@ -78,10 +82,14 @@ export function CatalogBrowser() {
             </div>
             <details className="mt-4 text-sm">
               <summary className="w-fit cursor-pointer text-teal-300 hover:text-teal-200 focus-visible:outline-2 focus-visible:outline-teal-300">Listing details</summary>
+              <p className="mt-2 break-all text-xs text-white/60">Provider ID · {item.providerId}</p>
               <p className="mt-2 break-all leading-6 text-white/60">Endpoint · {item.endpointUrl}</p>
-              <p className="mt-2 text-xs text-white/45">{item.verifiedAt ? "Domain ownership verified" : "Domain ownership unverified"} · {item.endpointCheckedAt ? "HTTPS check passed" : "HTTPS check pending"}</p>
+              <p className="mt-2 text-xs text-white/60">Status · {item.ready ? "DNS and HTTPS recently checked" : item.monitorStatus === "DNS_FAILED" ? "DNS verification failed" : item.monitorStatus === "HTTPS_FAILED" ? "HTTPS check failed" : "Unverified or stale"}</p>
+              <p className="mt-1 text-xs text-white/45">Last check · {item.monitorCheckedAt ? new Date(item.monitorCheckedAt).toLocaleString() : "Never"}</p>
+              <p className="mt-1 text-xs text-white/55">Validated API responses · {item.successfulApiCalls ?? 0}{item.lastSuccessfulApiCallAt ? ` · Last ${new Date(item.lastSuccessfulApiCallAt).toLocaleString()}` : ""}</p>
+              <p className="mt-1 text-xs text-white/45">Checks confirm domain control and reachability. They cannot guarantee a trustworthy provider.</p>
             </details>
-            {item.verifiedAt && item.endpointCheckedAt && <details className="mt-4 text-sm">
+            {item.ready && <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-teal-300">Create job draft</summary>
               <DraftForm listingId={item.id} price={item.priceXlm} />
             </details>}

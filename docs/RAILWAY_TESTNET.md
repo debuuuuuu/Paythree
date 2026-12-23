@@ -21,3 +21,11 @@ For Stellar testnet, set the network, RPC and Horizon configuration to testnet, 
 Deploy this branch with the Railway CLI from the repository root, linked to the intended isolated testnet environment. The Dockerfile builds the web and API and starts the database, applies migrations, and runs the processes. Confirm the volume is attached before starting. Check the deployment logs for successful migrations and the settlement worker's PostgreSQL connection.
 
 Use the website to connect a testnet wallet and create a scoped MCP session. The session page displays the public MCP endpoint and a token shown once. Do not publish the token. Provider endpoint ownership checks require control of a public DNS domain. Test escrow funding, verification, release and refund with separate testnet wallets before considering mainnet.
+
+## Managed PostgreSQL and marketplace checks
+
+To use Neon, set the secret Railway variables `PAY3_EXTERNAL_DATABASE_URL` (pooled Neon connection) and `PAY3_EXTERNAL_DIRECT_URL` (direct Neon connection). Include the TLS settings supplied by Neon. When both are set, the container skips starting local PostgreSQL. These variables override the template's database settings only for this app.
+
+Before switching an existing deployment, stop writes, back up the current PostgreSQL database, restore it to the Neon database, and verify row counts and migrations. Keep the original volume for rollback. Never switch a populated service to an empty database.
+
+The settlement worker checks the published DNS TXT proof and the HTTPS HEAD response periodically. Purchases require a successful check within 30 minutes. Listings show the provider's internal ID, endpoint, last check and count of validated API responses. Existing listings need a new DNS verification to establish the stored proof. DNS proves domain control, and HTTPS proves reachability. A validated response proves the returned PNG passed structural checks. None of these establish a person's legal identity, guarantee quality or rule out scams.
