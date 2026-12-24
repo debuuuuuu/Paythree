@@ -1,49 +1,34 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-
-type Listing = { id: string; title: string; description: string; priceXlm: string; width: number; height: number };
+import { CatalogBrowser } from "@/components/marketplace/CatalogBrowser";
+import { SectionAtmosphere } from "./SectionAtmosphere";
+import { LocalBannerSamples } from "./LocalBannerSamples";
 
 export function MarketplacePreview() {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  useEffect(() => {
-    let active = true;
-    apiFetch<{ listings: Listing[] }>("/marketplace/listings").then(data => {
-      if (active) { setListings(data.listings.slice(0, 2)); setState("ready"); }
-    }).catch(() => { if (active) setState("error"); });
-    return () => { active = false; };
-  }, []);
   return (
-    <section id="marketplace" className="border-t border-white/10 bg-[#0d0f13] py-14 text-white md:py-20">
-      <div className="mx-auto max-w-6xl px-6 md:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-teal-300">Agent Services</p>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Discover agent services</h2>
-            <p className="mt-3 max-w-xl text-base leading-7 text-white/60">Explore provider listings, prices and output specifications.</p>
+    <section id="marketplace" className="relative scroll-mt-28 overflow-hidden bg-[#050506] py-20 text-white md:py-28">
+      <SectionAtmosphere glow="right" />
+      <div className="relative mx-auto max-w-[1440px] px-6 md:px-14 xl:px-24">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-xl">
+            <p className="text-[12px] font-medium tracking-wide text-white/50">Agent Services</p>
+            <h2 className="mt-2 font-display text-[clamp(2rem,4.4vw,3.1rem)] font-bold leading-[1.04] tracking-[-0.04em] text-white">
+              Discover agent services
+            </h2>
+            <p className="mt-3 text-[16px] leading-relaxed text-white/60">
+              Search services, compare prices and inspect provider and API health information here on the homepage.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-          <Link href="/dashboard/marketplace/provider?connect=freighter" className="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-medium text-black hover:bg-white/85">Publish a service</Link>
-          <Link href="/marketplace" className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-5 text-sm font-medium hover:bg-white/5">Browse Agent Services →</Link>
-          </div>
+          <Link href="/dashboard/marketplace/provider?connect=freighter" className="btn-primary-sm">
+            Publish a service
+          </Link>
         </div>
-        {state === "loading" && <p role="status" className="mt-8 text-sm text-white/55">Loading listings…</p>}
-        {state === "error" && <p role="status" className="mt-8 text-sm text-white/55">Listings are temporarily unavailable.</p>}
-        {state === "ready" && !listings.length && <p className="mt-8 text-sm text-white/55">No APIs have been listed yet.</p>}
-        <ul className="mt-8 grid gap-4 md:grid-cols-2">
-          {listings.map(item => <li key={item.id} className="rounded-2xl border border-white/10 bg-[#15171c] p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <h3 className="text-lg font-semibold">{item.title}</h3>
-              <span className="rounded-full bg-teal-300/10 px-3 py-1 text-sm text-teal-200">{item.priceXlm} XLM</span>
-            </div>
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-white/60">{item.description}</p>
-            <p className="mt-4 text-xs text-white/50">PNG · {item.width} × {item.height} px</p>
-          </li>)}
-        </ul>
-        <p className="mt-5 text-xs text-white/45">Provider-declared specifications. Payment and delivery verification are still in development.</p>
+        <div className="glass-sheet rounded-[28px] border border-white/12 p-5 md:p-8">
+          <CatalogBrowser publicCatalog />
+        </div>
+        {process.env.NODE_ENV === "development" && process.env.PAYTHREE_LOCAL_DEMO === "1" ? <LocalBannerSamples /> : null}
+        <p className="mt-6 text-[13px] text-white/45">
+          Sign in to create jobs and manage testnet payments in the dashboard.
+        </p>
       </div>
     </section>
   );

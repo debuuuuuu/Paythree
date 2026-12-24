@@ -8,8 +8,8 @@ import { PageHeader } from "@/components/dashboard/PageHeader";
 import { PageShell } from "@/components/dashboard/PageShell";
 import { SegmentedTabs } from "@/components/dashboard/SegmentedTabs";
 import { EASE_EXPO } from "@/components/motion/motion-tokens";
-import { apiFetch } from "@/lib/api";
-import { stellarExpertTxUrl } from "@/lib/network";
+import { ApiError, apiFetch } from "@/lib/api";
+import { NETWORK_LABEL, stellarExpertTxUrl } from "@/lib/network";
 import { fetchCurrentUser, fundJarFromFreighter, truncateKey } from "@/lib/wallet";
 
 type FundTab = "freighter" | "qr";
@@ -17,6 +17,9 @@ type FundTab = "freighter" | "qr";
 export default function DashboardOverviewPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [account, setAccount] = useState<SmartAccountView | null>(null);
+  const [alreadyLinkedKey, setAlreadyLinkedKey] = useState<string | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(true);
+  const [accountLoadFailed, setAccountLoadFailed] = useState(false);
   const [usage, setUsage] = useState<UsageView | null>(null);
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,19 +33,37 @@ export default function DashboardOverviewPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [user, sa, usageRes] = await Promise.all([
-        fetchCurrentUser().catch(() => null),
-        apiFetch<{ smartAccount: SmartAccountView | null }>("/smart-account").catch(
-          () => ({ smartAccount: null })
-        ),
-        apiFetch<{ usage: UsageView }>("/usage").catch(() => ({ usage: null })),
-      ]);
+      const userRequest = fetchCurrentUser().catch(() => null);
+      const accountRequest = apiFetch<{ smartAccount: SmartAccountView | null }>("/smart-account").catch(() => null);
+      void apiFetch<{ usage: UsageView }>("/usage")
+        .then((result) => setUsage(result.usage))
+        .catch(() => setUsage(null));
+
+      const user = await userRequest;
       setProfile(user);
-      setAccount(sa.smartAccount);
-      setUsage(usageRes.usage);
-      setError(null);
+      if (user?.smartAccount?.publicKey && user.smartAccount.status !== "pending") {
+        setAccount(user.smartAccount);
+        setCheckingAccount(false);
+      }
+
+      const sa = await accountRequest;
+      const profileAccount = user?.smartAccount;
+      const detailAccount = sa?.smartAccount;
+      setAccount(
+        detailAccount?.publicKey && detailAccount.status !== "pending"
+          ? detailAccount
+          : profileAccount?.publicKey && profileAccount.status !== "pending"
+            ? profileAccount
+            : detailAccount ?? profileAccount ?? null
+      );
+      setAccountLoadFailed(!sa && !user);
+      setError(!sa?.smartAccount?.publicKey && user?.smartAccount?.publicKey
+        ? "Your account is linked, but its balance could not be loaded. Refresh to try again."
+        : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
+    } finally {
+      setCheckingAccount(false);
     }
   }, []);
 
@@ -59,7 +80,16 @@ export default function DashboardOverviewPage() {
       await apiFetch("/smart-account/link", { method: "POST" });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Link failed");
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        typeof err.payload.publicKey === "string"
+      ) {
+        setAlreadyLinkedKey(err.payload.publicKey);
+        setError("This smart account is already linked. Its address is shown below; refresh to load the latest balance.");
+      } else {
+        setError(err instanceof Error ? err.message : "Link failed");
+      }
     } finally {
       setLinking(false);
     }
@@ -102,8 +132,9 @@ export default function DashboardOverviewPage() {
     }
   }
 
-  const linked = Boolean(account?.publicKey && account.status !== "pending");
-  const balanceDisplay = linked ? (account?.xlmBalance ?? "0") : "—";
+  const publicKey = account?.publicKey ?? alreadyLinkedKey;
+  const linked = Boolean(publicKey && account?.status !== "pending");
+  const balanceDisplay = account?.xlmBalance ?? "—";
 
   return (
     <PageShell>
@@ -119,7 +150,7 @@ export default function DashboardOverviewPage() {
                 {linked ? (
                   <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden />
                 ) : null}
-                {linked ? truncateKey(account!.publicKey!) : account?.status ?? "—"}
+                {linked ? truncateKey(publicKey!) : account?.status ?? "—"}
               </span>
             ),
           },
@@ -135,13 +166,27 @@ export default function DashboardOverviewPage() {
       />
 
       <div className="px-6 py-8 md:px-10 md:py-10">
-        {!linked ? (
+        {error && linked ? (
+          <p className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-200/[0.06] px-4 py-3 text-[14px] text-amber-100" role="status">
+            {error}
+          </p>
+        ) : null}
+        {checkingAccount ? (
+          <p role="status" className="py-12 text-center text-[14px] text-white/60">Loading account…</p>
+        ) : accountLoadFailed ? (
+          <div className="py-12 text-center">
+            <p role="alert" className="text-[15px] text-white/70">Could not load your account. Please retry before linking.</p>
+            <button type="button" onClick={handleRefresh} disabled={refreshing} className="btn-ghost-sm mt-4">
+              {refreshing ? "Refreshing…" : "Retry"}
+            </button>
+          </div>
+        ) : !linked ? (
           <div className="mx-auto flex max-w-md flex-col items-center py-8 text-center">
             <h2 className="font-[family-name:var(--font-space-grotesk)] text-[26px] font-semibold tracking-[-0.025em] text-white">
               Link your smart account
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-white/60">
-              Creates a dedicated testnet jar for AI spending. Your primary
+              Creates a dedicated {NETWORK_LABEL} account for AI spending. Your primary
               Freighter key never leaves your wallet.
             </p>
             <button

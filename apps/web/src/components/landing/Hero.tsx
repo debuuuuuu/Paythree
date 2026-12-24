@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "@/lib/gsap";
+import { IS_MAINNET, NETWORK_LABEL } from "@/lib/network";
 import { useRef, useState } from "react";
 import {
   HeroFlowCard,
@@ -15,7 +16,7 @@ import { useSiteRevealed } from "./site-revealed";
 
 const CAPABILITIES = [
   "MCP Native",
-  "Stellar Testnet",
+  NETWORK_LABEL,
   "Session Keys",
   "Durable Recovery",
 ];
@@ -99,7 +100,7 @@ export function Hero() {
           >
             <span>AI payments on Stellar</span>
             <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-0.5 text-[12px] font-medium text-white/85">
-              Testnet
+              {IS_MAINNET ? "Mainnet" : "Testnet"}
             </span>
           </p>
 
@@ -145,7 +146,7 @@ export function Hero() {
             <a href="/dashboard?connect=freighter" className="btn-primary">
               Get Started
             </a>
-            <Link href="/marketplace" className="btn-ghost">
+            <Link href="/#marketplace" className="btn-ghost">
               Explore Agent Services
             </Link>
             <a href="#how-it-works" className="btn-ghost">

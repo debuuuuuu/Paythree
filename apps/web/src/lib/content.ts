@@ -1,5 +1,5 @@
 export const NAV_LINKS = [
-  { label: "Agent Services", href: "/marketplace", external: false },
+  { label: "Agent Services", href: "/#marketplace", external: false },
   { label: "Guide", href: "/guide", external: false },
   { label: "Features", href: "/#features", external: false },
   { label: "Docs", href: "https://pay3.mintlify.site", external: true },

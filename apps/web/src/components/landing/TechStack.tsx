@@ -10,7 +10,7 @@ const STACK_LAYERS = [
   {
     index: "01",
     kicker: "Assets",
-    summary: "Native testnet transfers with strict asset validation.",
+    summary: "Native Stellar transfers with strict asset validation.",
     items: ["XLM", "USDC"],
   },
   {

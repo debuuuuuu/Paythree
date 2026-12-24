@@ -28,6 +28,15 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   { id: "overview", label: "Overview", href: "/dashboard" },
   {
+    id: "services",
+    label: "Services",
+    href: "/dashboard/marketplace",
+    subItems: [
+      { href: "/dashboard/marketplace", label: "Catalog & Jobs" },
+      { href: "/dashboard/marketplace/provider", label: "Provider workspace" },
+    ],
+  },
+  {
     id: "sessions",
     label: "Sessions",
     href: "/dashboard/sessions",
@@ -106,6 +115,7 @@ export function DashboardShell({
 
   function isRouteActive(href: string) {
     if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/dashboard/marketplace") return pathname === "/dashboard/marketplace";
     if (href === "/guide") return pathname.startsWith("/guide");
     return pathname.startsWith(href);
   }

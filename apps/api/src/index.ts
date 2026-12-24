@@ -1,5 +1,8 @@
 import { createApp } from "./app.js";
 import { authBackend, databaseProvider } from "./auth-store.js";
+import { validateMainnetConfig } from "./network-config.js";
+
+validateMainnetConfig(process.env);
 
 if (process.env.NODE_ENV === "production") {
   if (authBackend() !== "database") throw new Error("A PostgreSQL DATABASE_URL is required");

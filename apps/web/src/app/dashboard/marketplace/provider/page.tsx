@@ -2,133 +2,446 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "@/components/dashboard/ConfirmDialog";
+import { EmptyState } from "@/components/dashboard/EmptyState";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { PageShell } from "@/components/dashboard/PageShell";
 import { apiFetch } from "@/lib/api";
 
-type Listing = { id: string; title: string; endpointUrl: string; priceXlm: string; status: string; monitorStatus: string; monitorCheckedAt: string | null; ready: boolean; verifiedAt: string | null; endpointCheckedAt: string | null };
+type Listing = {
+  id: string;
+  providerId?: string;
+  title: string;
+  endpointUrl: string;
+  priceXlm: string;
+  status: string;
+  verifiedAt: string | null;
+  endpointCheckedAt: string | null;
+  monitorStatus?: string;
+  monitorCheckedAt?: string | null;
+  successfulApiCalls?: number;
+};
+
 type Challenge = { name: string; value: string; expiresAt: string };
-const field = "mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-3 text-sm text-white outline-none focus:border-teal-300";
-const button = "rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50";
 
 export default function ProviderServices() {
   const [rows, setRows] = useState<Listing[]>([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
+  const [listingsError, setListingsError] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<(Challenge & { id: string }) | null>(null);
-  const [form, setForm] = useState({ title: "", description: "", endpointUrl: "", priceXlm: "", width: "1200", height: "628" });
+  const [archiveId, setArchiveId] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    endpointUrl: "",
+    priceXlm: "",
+    width: "1200",
+    height: "628",
+  });
   const key = useRef("");
+
   const refresh = useCallback(async () => {
-    const data = await apiFetch<{ listings: Listing[] }>("/marketplace/provider/listings");
-    setRows(data.listings);
+    setListingsLoading(true);
+    setListingsError(false);
+    try {
+      const data = await apiFetch<{ listings: Listing[] }>(
+        "/marketplace/provider/listings"
+      );
+      setRows(data.listings);
+    } catch (error) {
+      setListingsError(true);
+      throw error;
+    } finally {
+      setListingsLoading(false);
+    }
   }, []);
-  useEffect(() => { void refresh().catch(() => setMessage("Sign in again to manage services. The server must have a signed-session key configured.")); }, [refresh]);
+
+  useEffect(() => {
+    void refresh().catch(() =>
+      setMessage(
+        "Sign in again to manage services. The server must have a signed-session key configured."
+      )
+    );
+  }, [refresh]);
 
   function change(name: keyof typeof form, value: string) {
     key.current = "";
-    setForm(prev => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value }));
   }
+
   async function publish(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
     key.current ||= crypto.randomUUID();
     try {
-      await apiFetch("/marketplace/provider/listings", { method: "POST", body: JSON.stringify({
-        ...form, width: Number(form.width), height: Number(form.height), idempotencyKey: key.current,
-      }) });
+      await apiFetch("/marketplace/provider/listings", {
+        method: "POST",
+        body: JSON.stringify({
+          ...form,
+          width: Number(form.width),
+          height: Number(form.height),
+          idempotencyKey: key.current,
+        }),
+      });
       key.current = "";
-      setForm({ title: "", description: "", endpointUrl: "", priceXlm: "", width: "1200", height: "628" });
+      setForm({
+        title: "",
+        description: "",
+        endpointUrl: "",
+        priceXlm: "",
+        width: "1200",
+        height: "628",
+      });
       setMessage("Service published.");
       await refresh();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not publish service."); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setMessage(
+        e instanceof Error ? e.message : "Could not publish service."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-  async function action(id: string, kind: "archive" | "verification" | "verification/check" | "check-endpoint") {
+
+  async function action(
+    id: string,
+    kind: "archive" | "verification" | "verification/check" | "check-endpoint"
+  ) {
     if (busy) return;
-    if (kind === "archive" && !window.confirm("Archive this listing? It will disappear from the catalog.")) return;
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
     try {
-      const result = await apiFetch<Challenge>(`/marketplace/provider/listings/${encodeURIComponent(id)}/${kind}`, { method: "POST" });
+      const result = await apiFetch<Challenge>(
+        `/marketplace/provider/listings/${encodeURIComponent(id)}/${kind}`,
+        { method: "POST" }
+      );
       if (kind === "verification") {
         setChallenge({ ...result, id });
         setMessage("Add the TXT record to your DNS, then check it.");
       } else {
-        if (kind === "verification/check" || (kind === "archive" && challenge?.id === id)) setChallenge(null);
-        setMessage(kind === "archive" ? "Listing archived." : kind === "check-endpoint"
-          ? "HTTPS endpoint responded successfully." : "Domain ownership verified.");
+        if (
+          kind === "verification/check" ||
+          (kind === "archive" && challenge?.id === id)
+        ) {
+          setChallenge(null);
+        }
+        setMessage(
+          kind === "archive"
+            ? "Listing archived."
+            : kind === "check-endpoint"
+              ? "HTTPS endpoint responded successfully."
+              : "Domain ownership verified."
+        );
       }
       await refresh();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Action failed."); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Action failed.");
+    } finally {
+      setBusy(false);
+      setArchiveId(null);
+    }
   }
 
+  const activeCount = rows.filter((r) => r.status === "ACTIVE").length;
+
   return (
-    <main className="mx-auto max-w-5xl px-5 py-10 text-white sm:px-8">
-      <Link href="/dashboard/marketplace" className="text-sm text-teal-300 hover:text-teal-200">← Agent Services</Link>
-      <header className="mt-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Provider workspace</h1>
-        <p className="mt-2 text-sm leading-6 text-white/60">Publish banner APIs and manage your listings.</p>
-      </header>
-      {message && <p role="status" className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-white/80">{message}</p>}
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_1fr]">
-        <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-6">
-          <h2 className="text-xl font-semibold">Publish a service</h2>
-          <p className="mt-1 text-sm text-white/55">Listings become visible in Agent Services after publishing.</p>
-          <form onSubmit={publish} className="mt-6 space-y-4">
-            <label className="block text-sm">Service name
-              <input required minLength={3} maxLength={100} value={form.title} onChange={e => change("title", e.target.value)} className={field} placeholder="Campaign banner API" />
-            </label>
-            <label className="block text-sm">Description
-              <textarea required minLength={10} maxLength={1000} value={form.description} onChange={e => change("description", e.target.value)} className={field} rows={3} placeholder="Describe the PNG output" />
-            </label>
-            <label className="block text-sm">HTTPS endpoint
-              <input required type="url" maxLength={2048} value={form.endpointUrl} onChange={e => change("endpointUrl", e.target.value)} className={field} placeholder="https://api.example.com/banner" />
-              <span className="mt-1 block text-xs text-white/45">Do not include credentials or query parameters.</span>
-            </label>
-            <label className="block text-sm">Price in XLM
-              <input required inputMode="decimal" value={form.priceXlm} onChange={e => change("priceXlm", e.target.value)} className={field} placeholder="1.25" />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm">Width (px)
-                <input required type="number" min={1} max={8192} value={form.width} onChange={e => change("width", e.target.value)} className={field} />
+    <PageShell>
+      <PageHeader
+        eyebrow="Provider"
+        title="Provider workspace"
+        description="Publish banner APIs, verify domain ownership, and manage active listings."
+        stats={[
+          { label: "Active", value: activeCount },
+          { label: "Total", value: rows.length },
+        ]}
+        leading={
+          <Link href="/dashboard/marketplace" className="btn-ghost-sm">
+            ← Agent Services
+          </Link>
+        }
+      />
+
+      <div className="px-6 py-8 md:px-10">
+        {message ? (
+          <p
+            role="status"
+            className="mb-6 rounded-2xl border border-white/12 bg-white/[0.04] px-4 py-3 text-[14px] text-white/85"
+          >
+            {message}
+          </p>
+        ) : null}
+
+        <div className="grid items-start gap-8 lg:grid-cols-2">
+          <section className="glass-panel rounded-[24px] p-6 md:p-7">
+            <h2 className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold text-white">
+              Publish a service
+            </h2>
+            <p className="mt-1.5 text-[14px] text-white/60">
+              Listings become visible in Agent Services after publishing.
+            </p>
+
+            <form onSubmit={publish} className="mt-6 space-y-4">
+              <label className="field-label">
+                Service name
+                <input
+                  required
+                  minLength={3}
+                  maxLength={100}
+                  value={form.title}
+                  onChange={(e) => change("title", e.target.value)}
+                  className="field-input"
+                  placeholder="Campaign banner API"
+                />
               </label>
-              <label className="text-sm">Height (px)
-                <input required type="number" min={1} max={8192} value={form.height} onChange={e => change("height", e.target.value)} className={field} />
+
+              <label className="field-label">
+                Description
+                <textarea
+                  required
+                  minLength={10}
+                  maxLength={1000}
+                  value={form.description}
+                  onChange={(e) => change("description", e.target.value)}
+                  className="field-input"
+                  rows={3}
+                  placeholder="Describe the PNG output"
+                />
               </label>
-            </div>
-            <button disabled={busy} className="w-full rounded-full bg-white px-5 py-3 text-sm font-semibold text-black disabled:opacity-50">{busy ? "Working…" : "Publish service"}</button>
-          </form>
-        </section>
-        <section>
-          <h2 className="text-xl font-semibold">Your listings</h2>
-          {!rows.length && <p className="mt-4 text-sm text-white/55">Your published services will appear here.</p>}
-          <ul className="mt-4 space-y-3">
-            {rows.map(row => <li key={row.id} className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="font-medium">{row.title}</h3>
-                <span className="text-xs text-white/55">{row.status}</span>
+
+              <label className="field-label">
+                HTTPS endpoint
+                <input
+                  required
+                  type="url"
+                  maxLength={2048}
+                  value={form.endpointUrl}
+                  onChange={(e) => change("endpointUrl", e.target.value)}
+                  className="field-input"
+                  placeholder="https://api.example.com/banner"
+                />
+                <span className="mt-1.5 block text-[12px] font-normal text-white/45">
+                  Do not include credentials or query parameters.
+                </span>
+              </label>
+
+              <label className="field-label">
+                Price in XLM
+                <input
+                  required
+                  inputMode="decimal"
+                  value={form.priceXlm}
+                  onChange={(e) => change("priceXlm", e.target.value)}
+                  className="field-input font-[family-name:var(--font-jetbrains-mono)]"
+                  placeholder="1.25"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="field-label">
+                  Width (px)
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={8192}
+                    value={form.width}
+                    onChange={(e) => change("width", e.target.value)}
+                    className="field-input"
+                  />
+                </label>
+                <label className="field-label">
+                  Height (px)
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={8192}
+                    value={form.height}
+                    onChange={(e) => change("height", e.target.value)}
+                    className="field-input"
+                  />
+                </label>
               </div>
-              <p className="mt-2 break-all text-xs text-white/50">{row.endpointUrl}</p>
-              <p className="mt-3 text-sm text-white/75">{row.priceXlm} XLM · {row.ready ? "DNS and HTTPS recently checked" : row.monitorStatus === "DNS_FAILED" ? "DNS check failed" : row.monitorStatus === "HTTPS_FAILED" ? "HTTPS check failed" : "Verification required"}</p>
-              <p className="mt-1 text-xs text-white/45">Last check · {row.monitorCheckedAt ? new Date(row.monitorCheckedAt).toLocaleString() : "Never"}</p>
-              {row.status === "ACTIVE" && <div className="mt-4 flex flex-wrap gap-2">
-                <button disabled={busy} className={button} onClick={() => void action(row.id, "verification")}>Verify domain</button>
-                {row.verifiedAt && <button disabled={busy} className={button} onClick={() => void action(row.id, "check-endpoint")}>Check endpoint</button>}
-                <button disabled={busy} className={button} onClick={() => void action(row.id, "archive")}>Archive</button>
-              </div>}
-              {challenge?.id === row.id && <div className="mt-4 rounded-xl bg-black/25 p-4 text-sm">
-                <p className="text-white/70">Add this DNS TXT record, then check it. The challenge expires in 24 hours.</p>
-                <p className="mt-2 break-all font-mono text-xs text-teal-200">{challenge.name}</p>
-                <p className="mt-1 break-all font-mono text-xs text-teal-200">{challenge.value}</p>
-                <button disabled={busy} className={`mt-3 ${button}`} onClick={() => void action(row.id, "verification/check")}>Check DNS record</button>
-              </div>}
-            </li>)}
-          </ul>
-          <div className="mt-6 border-t border-white/10 pt-5">
-            <h3 className="font-medium">Jobs and earnings</h3>
-            <p className="mt-2 text-sm leading-6 text-white/55">Provider jobs and payouts will appear after escrow and delivery are integrated.</p>
-          </div>
-        </section>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary-sm w-full"
+              >
+                {busy ? "Working…" : "Publish service"}
+              </button>
+            </form>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold text-white">
+              Your listings
+            </h2>
+
+            {listingsError && !rows.length ? (
+              <EmptyState
+                title="Could not load your services"
+                description="Your listings could not be fetched. Check your sign-in and connection, then try again."
+                action={
+                  <button type="button" onClick={() => void refresh().catch(() => undefined)} className="btn-ghost-sm">
+                    Try again
+                  </button>
+                }
+              />
+            ) : listingsLoading && !rows.length ? (
+              <EmptyState title="Loading your services…" />
+            ) : !rows.length ? (
+              <EmptyState
+                title="No services published yet"
+                description="Your published banner APIs and domain verification status will appear here."
+              />
+            ) : (
+              <ul className="space-y-3">
+                {rows.map((row) => (
+                  <li key={row.id} className="glass-panel rounded-2xl p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <h3 className="font-[family-name:var(--font-space-grotesk)] text-[17px] font-semibold text-white">
+                        {row.title}
+                      </h3>
+                      <span
+                        className={`status-pill ${
+                          row.status === "ACTIVE"
+                            ? "status-pill--ok"
+                            : "status-pill--muted"
+                        }`}
+                      >
+                        {row.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 break-all font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/55">
+                      {row.endpointUrl}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-white/65">
+                      <span className="font-medium text-white">
+                        {row.priceXlm} XLM
+                      </span>
+                      <span className="text-white/30">·</span>
+                      <span>
+                        {row.verifiedAt ? "Domain verified" : "Domain unverified"}
+                      </span>
+                      <span className="text-white/30">·</span>
+                      <span>
+                        {row.monitorStatus === "HEALTHY"
+                          ? "API responding"
+                          : row.monitorStatus === "DNS_FAILED"
+                            ? "DNS check failed"
+                            : row.monitorStatus === "HTTPS_FAILED"
+                              ? "HTTPS check failed"
+                            : "API health not checked"}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/40">
+                      <span className="font-[family-name:var(--font-jetbrains-mono)]">Listing ID: {row.id}</span>
+                      {row.providerId ? (
+                        <span className="font-[family-name:var(--font-jetbrains-mono)]">Provider ID: {row.providerId}</span>
+                      ) : null}
+                      {row.monitorCheckedAt ? (
+                        <span>Last health check: {new Date(row.monitorCheckedAt).toLocaleString()}</span>
+                      ) : null}
+                      <span>Successful calls recorded: {row.successfulApiCalls ?? 0}</span>
+                    </div>
+
+                    {row.status === "ACTIVE" ? (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost-sm"
+                          onClick={() => void action(row.id, "verification")}
+                        >
+                          Verify domain
+                        </button>
+                        {row.verifiedAt ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost-sm"
+                            onClick={() => void action(row.id, "check-endpoint")}
+                          >
+                            Check endpoint
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost-sm"
+                          onClick={() => setArchiveId(row.id)}
+                        >
+                          Archive
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {challenge?.id === row.id ? (
+                      <div className="mt-4 rounded-2xl border border-white/12 bg-black/40 p-4 text-[13px]">
+                        <p className="text-white/75">
+                          Add this DNS TXT record, then check it. Expires in 24
+                          hours.
+                        </p>
+                        <p className="mt-2 break-all font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/90">
+                          {challenge.name}
+                        </p>
+                        <p className="mt-1 break-all font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/70">
+                          {challenge.value}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-primary-sm mt-3"
+                          onClick={() =>
+                            void action(row.id, "verification/check")
+                          }
+                        >
+                          Check DNS record
+                        </button>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="glass-panel rounded-2xl p-5">
+              <h3 className="font-[family-name:var(--font-space-grotesk)] text-[16px] font-medium text-white">
+                Jobs and earnings
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-white/55">
+                Incoming buyer jobs appear under{" "}
+                <Link
+                  href="/dashboard/marketplace"
+                  className="text-white underline underline-offset-4"
+                >
+                  Agent Services → Jobs & settlement
+                </Link>
+                .
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
-    </main>
+
+      <ConfirmDialog
+        open={Boolean(archiveId)}
+        title="Archive this listing?"
+        body="It will disappear from the public Agent Services catalog."
+        confirmLabel="Archive listing"
+        destructive
+        onCancel={() => setArchiveId(null)}
+        onConfirm={() => {
+          if (archiveId) void action(archiveId, "archive");
+        }}
+      />
+    </PageShell>
   );
 }
