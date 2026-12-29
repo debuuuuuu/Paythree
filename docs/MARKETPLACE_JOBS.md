@@ -26,22 +26,17 @@ Retrying the same request returns the original draft, including its current
 status. Listing changes require a new listing, and existing drafts retain their
 original terms.
 
-## Settlement handoff for Manas
+## Settlement
 
-The current states are `DRAFT` and `CANCELLED` only. Drafts do not reserve money,
-call a provider, check a wallet's spending policy or authorize a payout.
+The draft reserves no money. Wallet funding rechecks the active listing,
+session and remaining budget under database locks. The backend binds the
+parties, terms and network before it prepares a transaction. A draft with an
+escrow binding cannot be cancelled through MCP.
 
-Before adding funding, agree on a canonical terms digest, network and asset,
-buyer and provider payment addresses, escrow job identifier, deadlines and
-authorized settlement actors. Recheck current spending permissions and budget
-when funding, and revalidate the listing and quote. Persist the confirmed
-escrow reference and reconcile uncertain transactions before retrying.
-
-Proposed later states include funded, submitted, verified, released, disputed
-and refunded. Verification must bind the evidence and decision to the agreed
-job. The escrow contract must enforce authorization, expiry and one terminal
-settlement. Define the precise state transitions and refund rules together
-before implementing them.
+A confirmed funding transaction moves the job to `FUNDED`. The provider
+runs the API and signs the evidence digest for `SUBMITTED`. Approval can
+lead to `RELEASED`. An unreleased job, including a `DISPUTED` job, can
+become `REFUNDED` after expiry. See [Testnet settlement](TESTNET_SETTLEMENT.md).
 
 ## Testing
 
@@ -51,9 +46,5 @@ node --import tsx --test apps/api/test/marketplace-jobs.test.ts
 
 The PostgreSQL test described in [the catalog guide](MARKETPLACE_CATALOG.md)
 also exercises draft creation, concurrent retries, price limits and MCP
-cancellation. Apply both marketplace migrations to the disposable test database
+cancellation. Apply all migrations to the disposable test database
 before running it.
-
-## Testnet settlement integration
-
-Drafts can now be funded through the linked wallet in the dashboard when testnet escrow is configured. See [testnet settlement](TESTNET_SETTLEMENT.md) for the complete flow and limitations.

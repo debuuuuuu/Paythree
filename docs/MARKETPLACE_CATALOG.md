@@ -36,9 +36,10 @@ Example MCP arguments
 }
 ```
 
-The endpoint is metadata only and is never fetched. URL syntax validation is
-not a network security boundary. Any future provider adapter must separately
-enforce DNS/IP, redirect and egress protections.
+Publication stores metadata. The worker later probes the endpoint, and
+the settlement service calls it after funding when the provider requests
+execution. See [Testnet settlement](TESTNET_SETTLEMENT.md) for the payload,
+permissions and PNG checks.
 
 ## Development
 
@@ -57,7 +58,7 @@ Set `DATABASE_URL`, `DIRECT_URL` and `PAY3_TEST_MARKETPLACE_DATABASE_URL` to
 that same local database URL, then run
 
 ```bash
-node --import tsx --test apps/api/test/marketplace-postgres.test.ts
+node --import tsx --test apps/api/test/marketplace-postgres.test.ts apps/api/test/marketplace-provider-postgres.test.ts apps/api/test/qr-postgres.test.ts
 ```
 
 The test creates and removes its own test users. It exercises concurrent
@@ -66,13 +67,6 @@ It skips when the test URL is not set.
 
 The dashboard is at `/dashboard/marketplace`. Use a configured API and
 PostgreSQL database for persistent listings. The integration test does not establish production deployment readiness.
-
-## Next integration
-
-Agree on job terms and settlement interfaces with the escrow owner before
-building jobs. Funding, provider invocation, evidence verification, release,
-disputes and refunds remain unimplemented. Add abuse controls, provider
-verification and catalog pagination before public launch.
 
 ## Website provider workspace
 
@@ -89,8 +83,12 @@ address, verifies TLS, pins the checked address and does not follow redirects.
 Checks are rate-limited per listing. Services that do not support HEAD may
 remain unchecked.
 
-Domain ownership and reachability do not verify API behavior, delivery quality
-or payment safety. Listings can be published before these checks. Production
-deployments also need network-level egress restrictions, abuse controls and
-periodic revalidation. Provider jobs and earnings remain unavailable until
-escrow and delivery are integrated.
+The [first-party QR service](QR_SERVICE.md) has a separate HTTPS proof
+for one operator-designated Testnet listing. It cannot verify third-party
+listings. The catalog reports `verificationMethod` as `dns`, `hosted_https`
+or null. The worker rechecks the proof and endpoint. Funding needs a healthy
+check within 30 minutes.
+
+Endpoint control and reachability cannot certify delivery quality or payment
+safety. Production deployments also need network-level egress restrictions,
+abuse controls and catalog pagination.

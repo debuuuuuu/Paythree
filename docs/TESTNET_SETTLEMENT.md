@@ -65,8 +65,8 @@ Set these on the API and the separate worker through the secret manager:
 - `DATABASE_URL` and `DIRECT_URL` to the staging PostgreSQL connections
 
 The web must use the testnet passphrase and point its API proxy to this
-staging API. Follow the [Vercel release guide](RELEASE_HANDOFF.md) to deploy
-the API and the settlement Daemon. For a standalone install, run the
+staging API. Follow the [Railway Testnet guide](RAILWAY_TESTNET.md) to deploy
+the API and settlement worker. For a standalone install, run the
 persistent worker with `npm run worker:settlement -w @pay3/api` after building.
 The worker requires a funded verifier account for fees. Monitor its logs and
 unresolved attempts. Keep the verifier secret out of the website and MCP.
@@ -76,6 +76,10 @@ For an existing database, back it up and review its schema and migration
 history before applying migrations.
 
 ## Test evidence
+
+See the [hosted QR run](TESTNET_QR_RUN.md) for the separately verified API
+delivery, release and automatic expiry refund. The local harness below
+uses a simulated provider.
 
 The guarded harness uses fresh Friendbot accounts, a disposable local
 `paythree_test` database, and a newly deployed contract:
