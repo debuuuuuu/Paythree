@@ -1,203 +1,161 @@
 <div align="center">
 
+<img src="apps/web/public/pay3-logo.png" alt="Paythree logo" width="72" height="72" />
+
 # Paythree
 
-**A proposed marketplace for verified AI work and programmable payments on Stellar.**
+**Policy-gated Stellar payments, durable x402 recovery, and Testnet escrow services for AI agents.**
 
-Paythree builds on Pay3's agent spending controls and recoverable x402 payment
-pilot. The intended next step is a marketplace where agents can purchase
-services, verify agreed deliverables, and release or refund escrowed funds.
+[![Stellar Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-000000?style=flat-square)](#implementation-status)
+[![MCP](https://img.shields.io/badge/Protocol-MCP%20%2B%20x402-000000?style=flat-square)](#mcp-tools)
+[![Docs](https://img.shields.io/badge/Docs-pay3.mintlify.site-000000?style=flat-square)](https://pay3.mintlify.site)
+
+[Quick Start](#quick-start) · [Architecture](#architecture) · [Implementation Status](#implementation-status) · [Testing](#verification) · [Docs](docs/PROJECT_GUIDE.md)
 
 </div>
 
-## Start here
+---
 
-- [Product direction](docs/PRODUCT_DIRECTION.md) records the current vision and decisions.
-- [Project guide](docs/PROJECT_GUIDE.md) explains the product, code layout and current status.
-- [Agent guidance](AGENTS.md) points coding assistants to the same context.
-- [Competitive landscape](docs/COMPETITIVE_LANDSCAPE.md) compares related products.
-- [Production readiness](docs/PRODUCTION_READINESS.md) covers launch gaps and MCP hosting.
+## Why Paythree
 
-## Project status
+Giving an AI assistant direct access to a crypto wallet exposes users to prompt injection, hallucinated recipients, and double-spending when paid HTTP responses drop.
 
-| Capability | Status |
-| --- | --- |
-| Agent sessions, spending policies and MCP access | Implemented in the Pay3 foundation |
-| Stellar payment execution and x402 fetch | Implemented in the Pay3 foundation |
-| Recoverable x402 purchases, status and reconciliation | Implemented as an opt-in pilot |
-| Payment recovery dashboard | Implemented |
-| Local MCP, PostgreSQL and browser recovery tests | Passed with simulated settlement |
-| Provider API marketplace and job agreements | Proposed |
-| Stellar escrow contract for conditional release and refunds | Proposed |
-| Deliverable verification and dispute resolution | Proposed |
+**Paythree** puts a programmable control plane between AI agents (Claude, Cursor, ChatGPT) and Stellar:
 
-The recovery pilot has not been verified with a live Stellar Testnet payment.
-The marketplace, escrow and refund policy below describe the intended design.
-They are not deployed features of the current implementation.
+1. **Isolated Allocation Jar** — Users sign in with Freighter (or Mobile QR / WalletConnect) and fund a dedicated smart-account jar. Your primary Freighter key never leaves your wallet.
+2. **Scoped MCP Sessions** — Authorize time-bound, budget-capped sessions (`duration`, `dailyBudget`, `perTxMax`, `approvalAbove`) with opt-in `execute_swap` and `x402_fetch` permissions.
+3. **Policy Engine** — Every tool call is evaluated before signing (`AUTO_EXECUTE`, `PENDING_APPROVAL`, or `REJECTED`), resolving recipients only against verified contacts or valid Stellar addresses.
+4. **Durable x402 Recovery** — Persists purchase state and result digests in PostgreSQL so lost paid HTTP responses can be reconciled using the original transaction proof without paying twice.
+5. **Agent Services & Testnet Escrow** — Providers publish banner APIs with DNS TXT domain verification; buyers fund Testnet escrow, inspect PNG deliverables, and release or dispute funds.
 
-## The product idea
+---
 
-An AI agent needs a service, such as a designer's banner-generation API.
-The buyer wants to set a spending limit and receive the agreed result.
-The provider wants confidence that payment is reserved before doing the work.
+## Implementation Status
 
-Paythree would bring discovery, spending authorization, delivery evidence and
-conditional settlement into one purchasing experience. Providers could list
-APIs with prices, input requirements, deadlines and acceptance criteria.
-Agents could discover those listings through MCP or an API.
+| Capability | Status | Scope / Notes |
+| --- | --- | --- |
+| Wallet sign-in (Freighter, QR / WalletConnect) & sessions | **Implemented** | Signed challenges, scoped bearer tokens, emergency `Revoke all` |
+| Policy engine, contacts & approval queue | **Implemented** | `AUTO_EXECUTE`, `PENDING_APPROVAL`, `REJECTED` + audit log |
+| Hosted (`/mcp`) & stdio MCP server | **Implemented** | Balance, transfer, history, Soroswap quotes/swaps, x402 fetch |
+| Durable x402 recovery (`x402_recoverable_fetch`, `x402_reconcile`) | **Implemented (pilot)** | Local unit, MCP, and PostgreSQL E2E tests pass with simulated settlement |
+| Soroban smart account contract | **Implemented** | Delegate caps, expiry, and revocation (`cargo test` 9/9 passing) |
+| Agent Services catalog, provider DNS verification & Testnet escrow | **Integrated (Testnet)** | `release/paythree-integration` staging flow + settlement worker |
+| Mainnet / real-funds launch | **Gated** | Disabled by default; see [Mainnet readiness](docs/MAINNET_READINESS.md) |
 
-## Example marketplace purchase
+---
 
-1. An agent selects a banner-generation service and submits a brief.
-2. Paythree checks the agent's permissions, price and budget.
-3. The buyer authorizes funding of a job-specific Stellar escrow.
-4. After funding is confirmed, the provider generates the banner and submits
-   evidence linked to the job.
-5. A verifier checks the agreed criteria, such as PNG format and dimensions.
-6. An authorized decision releases the reserved funds to the provider when the
-   agreed conditions pass. The buyer receives access under the delivery terms.
-7. Failed or disputed jobs enter review. The agreed resolution or expiry rules
-   determine whether funds are released or returned to the buyer.
-
-The escrow model locks funds at funding time. Release pays the seller later.
-Network fees may still apply. Delivery access and payment release need a
-defined exchange process so neither party is unfairly exposed.
-
-## How the components would work
-
-| Component | Intended responsibility |
-| --- | --- |
-| MCP and API | Authenticate agents, enforce spending policy, expose listings and job status, and coordinate requests. |
-| Marketplace | Store provider listings, prices, briefs, acceptance rules and job agreements. |
-| Provider adapter | Call the selected API with a job reference and collect its result and receipt. |
-| Verifier | Check evidence against the agreed terms and issue an authenticated decision bound to the job and result. |
-| Stellar escrow contract | Hold funded assets and enforce authorized release, refund and expiry rules. |
-| Database and dashboard | Track job state, evidence references, decisions and settlement receipts for buyers and providers. |
-
-MCP is the agent interface. The backend coordinates jobs, the verifier evaluates
-off-chain evidence, and the contract enforces the financial rules. Private
-briefs and files should stay off-chain with access controls. The contract
-cannot judge a design's quality by itself.
-
-A proposed job lifecycle is shown below.
+## Architecture
 
 ```text
-Created → Funded → Submitted → Verified → Released
-                       ↘ Review or dispute → Released or Refunded
-             ↘ Expired → Refund under the agreed rules
+AI Client (Claude / Cursor / MCP)
+  │
+  ▼  Bearer session token
+Paythree API & MCP Server (apps/api)
+  ├── Session Manager & Policy Engine (packages/session-manager, packages/policy-engine)
+  ├── Recipient Resolver & Tx Engine  (packages/recipient-resolver, packages/transaction-engine)
+  ├── x402 Recovery Service           (PostgreSQL purchase ledger + proof replay)
+  └── Marketplace & Settlement Worker (Testnet listings, DNS checks, PNG evidence, escrow)
+  │
+  ▼  Signed XDR / Soroban RPC
+Stellar Testnet (Smart Account + Escrow Contracts)
 ```
 
-## Verification and refund policy
+### Repository Layout
 
-A signed provider receipt can identify a request and result. File checks can
-verify measurable properties. A result hash can detect changes to the
-referenced file. None of these alone establishes subjective quality, so a
-human reviewer may be required for design approval.
-
-The proposed policy would define the verifier, acceptance criteria, review
-window, dispute authority and deadline before funding. Decisions must be
-bound to the job and its terms. Repeated requests or attestations must not
-cause another payout.
-
-- **Accepted work** would release the escrowed amount to the provider.
-- **Failed or expired work** would follow the agreed review and refund rules.
-- **Disputed work** would be held for the defined review process, with a
-  deadline and an authorized resolution path.
-
-A refund from escrow returns the reserved funds to the buyer. A payment
-already released to a provider cannot be automatically reversed by the
-recovery pilot. Any post-payout refund needs a separate return mechanism.
-
-## What works today
-
-The current x402 recovery pilot is a separate, useful flow for trusted APIs
-that support replaying a paid result. It uses the existing session policy and
-payment engine. If a response is lost after a successful payment, it can
-retrieve the original result using the recorded transaction proof without
-initiating another payment.
-
-| MCP tool | Purpose |
+| Path | Purpose |
 | --- | --- |
-| `x402_recoverable_fetch` | Start an opt-in purchase with a maximum XLM amount and stable idempotency key. |
-| `x402_recovery_status` | Read the purchase state and saved result for the originating session. |
-| `x402_reconcile` | Retrieve the result using existing payment proof. |
+| [`apps/web`](apps/web) | Next.js 16 dashboard, landing page, guides, and Agent Services UI |
+| [`apps/api`](apps/api) | Express REST API, hosted `/mcp` server, recovery service, and settlement worker |
+| [`apps/mcp-server`](apps/mcp-server) | Standalone stdio MCP server for local clients |
+| [`packages/database`](packages/database) | Prisma schema, PostgreSQL migrations, and client |
+| [`packages/policy-engine`](packages/policy-engine) | Spending caps, action allowlists, and approval decisions |
+| [`packages/session-manager`](packages/session-manager) | Scoped session lifecycle and token hashing |
+| [`packages/stellar`](packages/stellar) | Stellar SDK helpers, Horizon, and Soroban contract bindings |
+| [`contracts/smart-account`](contracts/smart-account) | Soroban smart account contract (Rust) |
 
-The backend records recovery purchases in PostgreSQL, checks exact provider
-URL allowlists, scopes access to the originating session and stores result
-digests. The dashboard exposes recovery states to the signed-in owner.
-Uncertain settlement remains in review. The pilot does not hold funds in
-escrow or verify the quality of a deliverable.
+---
 
-## Local development and tests
+## MCP Tools
 
-Install dependencies and generate the Prisma client.
+| Tool | Purpose |
+| --- | --- |
+| `x402_recoverable_fetch` | Pay-per-call HTTP fetch with stable `idempotencyKey` and `maxAmount` |
+| `x402_recovery_status` | Read purchase state and saved result for the originating session |
+| `x402_reconcile` | Replay and verify a paid result using the original transaction proof |
+| `get_balance` / `get_transaction_history` | Read jar balances and ledger activity |
+| `transfer` / `get_swap_quote` / `execute_swap` | Policy-checked transfers and Soroswap routing |
+
+---
+
+## Quick Start
+
+### 1. Install & generate Prisma client
 
 ```bash
 npm install
 npm run db:generate
 ```
 
-Configure local PostgreSQL and API environment variables using
-[`apps/api/.env.example`](apps/api/.env.example). Apply the schema only to a
-disposable local database. Start the API and dashboard in separate terminals.
+### 2. Configure local environment
+
+Copy [`apps/api/.env.example`](apps/api/.env.example) and point `DATABASE_URL` / `DIRECT_URL` to a **disposable local PostgreSQL database**, then push the schema:
 
 ```bash
-npm run dev:api
+npm run db:push
 ```
 
+### 3. Run API & Web dashboard
+
 ```bash
+# Terminal 1 — API & hosted MCP
+npm run dev:api
+
+# Terminal 2 — Next.js web app
 npm run dev
 ```
 
-Run the recovery checks.
+Open `http://localhost:3000`.
+
+---
+
+## Verification
+
+Run the local unit and MCP recovery suites (uses simulated settlement — no wallet or Testnet funds required):
 
 ```bash
 npm run test:recovery
 npm run test:mcp-recovery
 ```
 
-The full local test needs a local PostgreSQL URL with permission to create
-and drop a disposable test database. The optional browser test also needs
-Chrome. See the [recovery guide](docs/REBOUND_RECOVERY.md) for configuration.
+Run the full local end-to-end test against a disposable local PostgreSQL database (optionally with Chrome):
 
 ```bash
+export PAY3_TEST_POSTGRES_URL='postgresql://USER:PASSWORD@127.0.0.1:5432/postgres'
+npm run test:local-e2e
+
+# With Next.js dashboard + headless Chrome:
 PAY3_TEST_WEB=1 PAY3_TEST_BROWSER=1 npm run test:local-e2e
 ```
 
-The local tests simulate settlement and do not submit a Stellar transaction.
-The full test checks hosted MCP, duplicate prevention, policy rejection,
-session isolation, recovery and the dashboard.
+Run builds and Soroban contract tests:
 
-## Business hypothesis
+```bash
+npm run build:api
+npm run build:mcp
+npm run build
+npm run test:contract
+```
 
-Providers could reach agents with clear service terms and reserved funds.
-Buyers could control spending and review delivery evidence. Paythree could
-charge a fee on completed jobs and explore team subscriptions for spending
-controls and audit reporting. These are hypotheses to validate with buyers
-and providers.
-
-## Related work
-
-[Virtuals Agent Commerce Protocol](https://s3.ap-southeast-1.amazonaws.com/virtualprotocolcdn/Agent_Commerce_Protocol_Virtuals_0759d11d1d.pdf)
-describes agent jobs, escrow and evaluators. [ERC-8183](https://eips.ethereum.org/EIPS/eip-8183)
-specifies a related Ethereum job escrow model. [Nevermined](https://nevermined.ai/x402/)
-offers agent-oriented x402 payment tools. These projects provide useful
-comparisons for Paythree's proposed Stellar-based experience.
+---
 
 ## Documentation
 
-- [Marketplace vision and implementation boundaries](docs/MARKETPLACE_README.md)
-- [Payment recovery setup and release guidance](docs/REBOUND_RECOVERY.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [MCP setup](docs/MCP_SETUP.md)
-- [Security](docs/SECURITY.md)
-- [Stellar contract authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization)
-- [Stellar time-lock example](https://developers.stellar.org/docs/build/smart-contracts/example-contracts/timelock)
+- [Project guide](docs/PROJECT_GUIDE.md) — product overview and code map
+- [Release handoff](docs/RELEASE_HANDOFF.md) — staging deployment and worker configuration
+- [Testnet settlement](docs/TESTNET_SETTLEMENT.md) — Agent Services escrow flow on Stellar Testnet
+- [Rebound recovery](docs/REBOUND_RECOVERY.md) — x402 recovery pilot architecture and setup
+- [Architecture](docs/ARCHITECTURE.md) & [Security](docs/SECURITY.md) — trust boundaries and key handling
+- [Production readiness](docs/PRODUCTION_READINESS.md) & [Mainnet readiness](docs/MAINNET_READINESS.md) — launch checklist
+- [MCP setup](docs/MCP_SETUP.md) — connecting Cursor, Claude Desktop, and hosted MCP
 
-Paythree retains the history of its [Pay3 foundation](https://github.com/debuuuuuu/PAY3).
-Internal package names continue to use Pay3.
-
-
-## Release integration
-
-See [the release handoff](docs/RELEASE_HANDOFF.md) for hosting, configuration, test evidence and launch gates. The marketplace settlement flow is testnet only.
+Paythree builds on the [Pay3 foundation](https://github.com/debuuuuuu/PAY3); internal workspace packages continue to use `@pay3/*`.
