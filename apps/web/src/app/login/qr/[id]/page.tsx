@@ -4,8 +4,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Pay3Logo } from "@/components/ui/Logo";
 import { WalletConnectLoginButton } from "@/components/login/WalletConnectLoginButton";
-import { completeQrLoginWithFreighter, connectFreighter } from "@/lib/wallet";
-import { isConnected } from "@stellar/freighter-api";
+import { completeQrLoginWithFreighter, connectFreighter, isFreighterAvailable } from "@/lib/wallet";
+import { walletConnectConfigured } from "@/lib/walletconnect-login";
 
 export default function QrLoginPage() {
   const params = useParams();
@@ -17,9 +17,9 @@ export default function QrLoginPage() {
 
   useEffect(() => {
     let cancelled = false;
-    isConnected()
+    isFreighterAvailable()
       .then((ok) => {
-        if (!cancelled) setHasFreighter(Boolean(ok));
+        if (!cancelled) setHasFreighter(ok);
       })
       .catch(() => {
         if (!cancelled) setHasFreighter(false);
@@ -65,7 +65,7 @@ export default function QrLoginPage() {
               Signed in
             </h1>
             <p className="mt-3 text-[15px] leading-relaxed text-white/60">
-              You’re signed in on desktop — you can close this tab now.
+              Return to the tab where you started to finish signing in.
             </p>
           </>
         ) : (
@@ -74,14 +74,14 @@ export default function QrLoginPage() {
               Approve desktop login
             </h1>
             <p className="mt-3 text-[15px] leading-relaxed text-white/60">
-              Approve on this device to finish signing in on your computer. Your
-              primary key never leaves your wallet.
+              Only sign if you started this login yourself. This approval signs in the browser that created the link.
             </p>
 
             {hasFreighter === false ? (
               <p className="mt-5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3 text-[13px] leading-relaxed text-amber-100">
-                No Freighter extension here (normal on phones). Use
-                WalletConnect below, or open this link on your PC.
+                {walletConnectConfigured()
+                  ? "Use WalletConnect below or open this link in your Freighter browser."
+                  : "Open this link in a browser with Freighter installed. WalletConnect is unavailable on this site."}
               </p>
             ) : null}
 
@@ -94,14 +94,14 @@ export default function QrLoginPage() {
               {loading ? "Waiting for signature…" : "Sign with Freighter"}
             </button>
 
-            <div className="mt-3">
+            {walletConnectConfigured() && <div className="mt-3">
               <WalletConnectLoginButton
                 loginId={loginId}
                 disabled={loading}
                 onDone={() => setDone(true)}
                 onError={(msg) => setError(msg || null)}
               />
-            </div>
+            </div>}
 
             {error ? (
               <p className="mt-4 text-[13px] text-rose-300" role="alert">

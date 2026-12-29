@@ -130,6 +130,11 @@ impl MarketplaceEscrow {
         env.storage().instance().extend_ttl(ttl / 2, ttl);
     }
 
+    // Read-only configuration for deployment verification.
+    pub fn configuration(env: Env) -> (Address, Address) {
+        (token_id(&env), verifier(&env))
+    }
+
     pub fn fund(
         env: Env,
         buyer: Address,

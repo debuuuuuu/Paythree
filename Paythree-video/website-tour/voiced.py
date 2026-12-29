@@ -1,0 +1,152 @@
+"""Retimed animation for the supplied narration. Run with the cleaned WAV."""
+import sync as r
+from tour import *
+import subprocess,shutil
+duration,starts,lines=json.loads((D/'narrated.json').read_text())
+frame=[round(t*30) for _,t in starts]+[round(duration*30)]
+out=D.parent
+# Reuse the original website captures. Keep the earlier silent export intact.
+def new(i):
+ p=pages[i];p.commands=[];p.t=0;p.click=None;p.marks=[];return p
+def at(p,t):p.marks.append((len(p.commands),t))
+def point(p,x,y,label,w,route,c=sun,h=30):
+ p.note(x,y,label,w,c,h);p.point(route,c)
+p=new(0)
+p.note(399,120,'Can my AI spend money?',628,sun,38)
+p.point([(853,166),(909,158),(974,194)])
+p.ring(990,219,80,25)
+at(p,4.9)
+p.ring(259,57,81,30,ice)
+p.note(601,474,'You set',215,ice,34)
+p.note(588,534,'the rules.',263,ice,34)
+p.point([(770,585),(855,558),(901,469)],ice)
+p.click=(1246,219)
+p=new(1)
+p.ring(1248,220,38,24)
+p.under(974,344,195)
+point(p,626,255,'50 USDC',223,[(776,301),(856,321),(951,329)],sun,31)
+at(p,3.35)
+point(p,610,378,'20 USDC limit',253,[(824,413),(886,441),(957,432)],coral,25)
+at(p,5.55)
+p.ring(1058,470,104,32,ice)
+point(p,645,532,'You decide',218,[(828,522),(913,517),(966,496)],ice,27)
+p.click=(1305,219)
+p=new(3);p.ring(423,666,153,40);p.point([(733,526),(653,620),(583,658)]);p.click=(420,665)
+p=new(4)
+p.under(127,157,168);p.note(798,142,'Three free lookups',510,ice,39)
+for x in [264,684,1103]:p.under(x-115,363,194,ice)
+at(p,4.0)
+p.ring(293,481,154,30)
+point(p,601,460,'Enter owner/repository',475,[(594,492),(531,507),(457,486)],sun,31)
+at(p,6.95)
+p.ring(196,535,65,29)
+point(p,528,603,'Run the query',335,[(516,623),(341,588),(226,570)],sun,29)
+p.click=(196,535)
+p=new(7)
+p.ring(1053,417,62,28)
+point(p,866,336,'Your wallet',310,[(1006,369),(1037,377),(1052,383)],sun,28)
+at(p,2.9)
+p.ring(326,405,67,26,ice)
+point(p,307,334,'Separate budget',290,[(401,367),(377,388),(359,389)],ice,28)
+p.ring(965,573,154,35);p.ring(1174,573,56,32)
+p.note(834,638,'Fund the jar on Testnet',410,sun,25)
+p=new(8);p.ring(689,53,63,29);p.ring(1193,314,75,36,ice);p.point([(973,433),(1135,400),(1187,357)],ice);p.click=(1194,315)
+p=new(9)
+p.ring(847,519,143,34)
+point(p,430,505,'Pick a client',211,[(597,544),(659,550),(698,528)],sun,24)
+at(p,2.05)
+p.under(718,627,142,ice)
+point(p,424,604,'Time limit',198,[(610,615),(657,626),(705,612)],ice,24)
+at(p,4.28)
+p.ring(850,687,132,34)
+p.note(418,690,'Day / payment',225,sun,23)
+p.point([(621,722),(672,718),(704,700)])
+at(p,6.4)
+p.ring(1119,687,131,34)
+at(p,7.55)
+p.under(715,795,315,ice)
+point(p,431,767,'Ask above 15',214,[(644,790),(670,797),(702,782)],ice,23)
+p=new(10);p.shade=[(266,213,390,197)]
+p.under(716,353,150)
+p.note(300,250,'Choose permissions',363,sun,26)
+p.point([(535,283),(669,310),(707,337)])
+for tm,y,l,c in [(2.83,388,'Swaps',ice),(4.41,481,'Paid API calls',sun),(6.02,583,'Job drafts',ice),(7.36,673,'Publish listings',ice),(9.04,763,'Review first',sun)]:
+ at(p,tm);p.ring(744 if y<700 else 802,y,22 if y<700 else 101,22 if y<700 else 31,c)
+ point(p,295,y-24,l,282,[(574,y-6),(637,y+8),(705 if y<700 else 690,y)],c,27)
+p=new(15);p.ring(598,53,60,27)
+point(p,666,131,'Sell an API?',320,[(711,121),(650,111),(617,84)])
+at(p,3.1)
+p.ring(1168,327,100,36,ice)
+point(p,817,233,'Provider tools',303,[(1095,257),(1158,265),(1166,283)],ice,29)
+p.click=(1167,327)
+p=new(16)
+p.under(279,295,290);p.under(279,381,193)
+at(p,2.16)
+p.ring(491,485,232,34,ice)
+point(p,798,502,'Your HTTPS API',341,[(784,539),(740,534),(715,511)],ice,31)
+at(p,3.72)
+p.under(279,615,159);p.under(281,696,394)
+point(p,807,598,'Price + size',304,[(795,636),(728,644),(683,650)],sun,31)
+at(p,5.83)
+p.ring(492,732,233,34,ice)
+point(p,803,727,'Publish the listing',395,[(790,761),(753,761),(730,743)],ice,29)
+at(p,7.79)
+p.under(768,158,141)
+p.note(774,297,'Verify your domain',443,sun,28)
+p=new(17);p.ring(321,786,66,26,coral);p.ring(833,786,68,26,coral);p.note(706,557,'Samples only',307,coral,32)
+p=new(18)
+p.ring(460,437,89,31)
+p.under(246,545,465)
+p.note(623,424,'Buyer signs',232,sun,28)
+at(p,3.16)
+p.point([(844,451),(893,465),(937,448)])
+p.note(956,415,'Escrow',203,sun,32)
+at(p,5.24)
+p.note(276,604,'Verified',214,ice,28)
+p.note(280,655,'+ approved',235,ice,28)
+p.point([(413,690),(531,731),(726,713),(941,681),(985,655)],ice)
+p.note(1001,626,'Release',220,ice,30)
+at(p,9.21)
+p.note(437,752,'Disputed? Refund after expiry.',727,coral,29)
+p=new(22)
+p.ring(873,52,60,29)
+p.under(821,517,351,ice);p.under(821,603,353,ice)
+point(p,297,482,'Name + address',330,[(581,528),(680,555),(792,555)],ice)
+p.ring(881,644,79,30)
+p=new(24)
+p.ring(257,56,76,30)
+p.note(412,115,'Paythree',326,sun,41)
+p.under(416,166,239)
+at(p,2.25)
+p.ring(422,666,151,43,ice)
+p.note(604,603,'AI can pay.',270,ice,31)
+p.point([(713,657),(649,683),(582,671)],ice)
+at(p,4.01)
+p.note(737,112,'You stay in control.',433,sun,30)
+p.point([(1098,146),(1186,129),(1240,98)])
+p.ring(1248,56,78,32)
+def timed(p):
+ cmds=p.commands;result=[]
+ for (i,a),(j,b) in zip([(0,min(.83,p.duration*.173))]+getattr(p,'marks',[]),getattr(p,'marks',[])+[(len(cmds),p.duration-min(1,p.duration*.17))]):
+  cursor=0;tmp=[]
+  for k in range(i,j):
+   tag,t,d,args=cmds[k]
+   if k:
+    dist=math.dist(cmds[k-1][3][0][-1],args[0][0])
+    cursor+=min(.91,dist/760)+.024+(.14 if dist>90 else 0)
+   tmp.append((tag,cursor,d,args));cursor+=d
+  assert b>a,(i,j,a,b,p.src)
+  fact=(b-a)/cursor
+  result.extend((tag,a+t*fact,d*fact,args) for tag,t,d,args in tmp)
+ return result
+r.timeline=timed
+for j,p in enumerate(pages):
+ p.frames=frame[j+1]-frame[j];p.duration=p.frames/30
+def hh(t):
+ ms=round(t*1000)
+ return '00:%02d:%02d,%03d'%(ms//60000,(ms//1000)%60,ms%1000)
+sub=''
+for k,(a,b,s) in enumerate(lines):
+ sub+=f'{k+1}\n{hh(a)} --> {hh(b-.03)}\n'+s.replace('|','\n')+'\n\n'
+(out/'Paythree-Final.srt').write_text(sub)
+if __name__=='__main__':r.render('movie' in r.sys.argv)

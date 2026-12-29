@@ -2,6 +2,7 @@ import { settlementRouter } from "./marketplace/settlement-router.js";
 import { providerRouter } from "./marketplace/provider-router.js";
 import { jobsRouter } from "./marketplace/jobs-router.js";
 import { catalogRouter } from "./marketplace/catalog-router.js";
+import { publicDataRouter } from "./marketplace/public-data-router.js";
 import { recoveryRouter } from "./routes/recovery.js";
 import "./env.js";
 import cookieParser from "cookie-parser";
@@ -59,6 +60,7 @@ export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   app.use("/history", historyRouter);
   app.use("/recovery", recoveryRouter);
   app.use("/marketplace", catalogRouter);
+  app.use("/marketplace", publicDataRouter);
   app.use("/marketplace", providerRouter);
   app.use("/marketplace", jobsRouter);
   app.use("/marketplace", settlementRouter);

@@ -18,7 +18,7 @@ html {
   color-scheme: dark;
   scroll-behavior: auto;
   scroll-padding-top: 7rem;
-  overflow-x: hidden;
+  overflow-x: clip;
   scrollbar-width: none;
 }
 
@@ -32,8 +32,15 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
   -ms-overflow-style: none;
+}
+
+/* Reserve the entire scroll track in normal flow; the reel stays inside it. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .capabilities-reel-track {
+    height: var(--reel-height, 100dvh);
+  }
 }
 
 ::selection {

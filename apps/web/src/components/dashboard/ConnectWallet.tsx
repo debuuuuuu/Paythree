@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Pay3Logo } from "@/components/ui/Logo";
@@ -17,7 +18,12 @@ import {
   startQrLogin,
   type FreighterIssue,
 } from "@/lib/wallet";
+import { loginLink } from "@/lib/qr-link";
 import { LoginQr } from "./LoginQr";
+
+const WalletConnectLoginButton = dynamic(() =>
+  import("@/components/login/WalletConnectLoginButton").then(m => m.WalletConnectLoginButton)
+);
 
 type ConnectWalletProps = {
   onConnected: (publicKey: string) => void;
@@ -57,7 +63,9 @@ export function ConnectWallet({
   );
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrId, setQrId] = useState<string | null>(null);
-  const [qrHint, setQrHint] = useState("Waiting for phone…");
+  const [qrHint, setQrHint] = useState("");
+  const [mobileLink, setMobileLink] = useState(false);
+  const [copied, setCopied] = useState(false);
   const claimed = useRef(false);
   const autoConnectRan = useRef(false);
   const handleConnectRef = useRef<() => Promise<void>>(async () => {});
@@ -68,6 +76,7 @@ export function ConnectWallet({
     setStep(0);
     setQrId(null);
     setQrUrl(null);
+    setCopied(false);
     setError(null);
   }
 
@@ -127,23 +136,15 @@ export function ConnectWallet({
     try {
       const session = await startQrLogin();
       setQrId(session.id);
-      const publicOrigin = (
-        process.env.NEXT_PUBLIC_QR_ORIGIN ??
-        process.env.NEXT_PUBLIC_SITE_URL ??
-        ""
-      ).replace(/\/$/, "");
-      const usePublic =
-        publicOrigin.startsWith("https://") &&
-        !publicOrigin.includes("localhost");
-      setQrUrl(
-        usePublic ? `${publicOrigin}/login/qr/${session.id}` : session.url
-      );
+      const link = loginLink(session.id, window.location.origin, [
+        process.env.NEXT_PUBLIC_QR_ORIGIN, session.url, process.env.NEXT_PUBLIC_SITE_URL,
+      ]);
+      setQrUrl(link.url);
+      setMobileLink(link.mobile);
       setStep(1);
-      setQrHint(
-        usePublic
-          ? "Scan with your phone camera to approve."
-          : "Same Wi-Fi required, or open the link on this device."
-      );
+      setQrHint(link.mobile
+        ? "Scan with your phone camera and approve in a compatible wallet."
+        : "This site runs on your computer. Paste the link into a browser with Freighter on this computer, approve sign-in there, then return here.");
     } catch (err) {
       setError(formatUnknownError(err, "Could not start QR login"));
     } finally {
@@ -154,30 +155,37 @@ export function ConnectWallet({
   useEffect(() => {
     if (step !== 1 || !qrId) return;
 
+    let stopped = false;
+    let busy = false;
+    let failures = 0;
     const timer = setInterval(async () => {
+      if (busy || claimed.current) return;
+      busy = true;
       try {
         const status = await pollQrLoginStatus(qrId);
-        if (status.status === "expired") {
-          setError("QR expired — start again");
+        if (stopped) return;
+        failures = 0;
+        if (status.status === "expired" || status.status === "claimed") {
           resetFlow();
+          setError("This login link expired or was already used. Create a new one.");
           return;
         }
-        if (
-          status.status === "approved" &&
-          status.claimToken &&
-          !claimed.current
-        ) {
+        if (status.status === "approved" && status.claimToken) {
           claimed.current = true;
           setQrHint("Signing you in…");
           const user = await claimQrLogin(qrId, status.claimToken);
-          onConnected(user.publicKey);
+          if (!stopped) onConnected(user.publicKey);
         }
-      } catch {
-        /* keep polling */
+      } catch (err) {
+        if (!stopped && (claimed.current || ++failures >= 3)) {
+          resetFlow();
+          setError(formatUnknownError(err, "Login interrupted. Create a new link."));
+        }
+      } finally {
+        busy = false;
       }
     }, 1500);
-
-    return () => clearInterval(timer);
+    return () => { stopped = true; clearInterval(timer); };
   }, [step, qrId, onConnected]);
 
   const showMissingNotice =
@@ -221,7 +229,7 @@ export function ConnectWallet({
             }}
             tabs={[
               { id: "freighter", label: "Freighter" },
-              { id: "mobile", label: "Mobile QR" },
+              { id: "mobile", label: "QR or link" },
             ]}
           />
         </div>
@@ -236,20 +244,35 @@ export function ConnectWallet({
               transition={{ duration: 0.22, ease: EASE_EXPO }}
               className="mt-7 flex flex-col items-center space-y-4"
             >
-              {qrUrl ? <LoginQr url={qrUrl} size={204} /> : null}
+              {qrId && !mobileLink && process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() && (
+                <WalletConnectLoginButton key={qrId} loginId={qrId} scanOnDesktop
+                  onDone={() => setQrHint("Approved. Waiting for sign-in…")}
+                  onError={message => { if (message) setQrHint(message); }}
+                />
+              )}
+              {qrUrl && mobileLink ? <LoginQr url={qrUrl} size={204} /> : null}
               <p className="max-w-xs text-[14px] leading-relaxed text-white/60">
                 {qrHint}
               </p>
-              {qrId ? (
-                <a
-                  href={`/login/qr/${qrId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[13px] text-white/75 underline underline-offset-4 transition-colors hover:text-white"
-                >
-                  Open link on this device
-                </a>
-              ) : null}
+              {qrUrl && (
+                <>
+                  <input aria-label="One-time sign-in link" readOnly value={qrUrl}
+                    onFocus={event => event.target.select()}
+                    className="w-full rounded-xl border border-white/20 bg-black/30 p-3 text-sm" />
+                  <button type="button" className="btn-primary w-full"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(qrUrl);
+                        setCopied(true);
+                      } catch {
+                        setQrHint("Select the link above and copy it manually into your Freighter browser.");
+                      }
+                    }}>
+                    {copied ? "Copied" : "Copy sign-in link"}
+                  </button>
+                  <p className="text-xs text-white/60">Keep this tab open. The link lasts 3 minutes. Never share it.</p>
+                </>
+              )}
               <button
                 type="button"
                 onClick={resetFlow}
@@ -279,7 +302,7 @@ export function ConnectWallet({
                       </p>
                       <p className="mt-1 text-white/60">
                         Install Freighter and refresh this page, or sign in with
-                        Mobile QR.
+                        QR or link.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
                         <a
@@ -295,32 +318,25 @@ export function ConnectWallet({
                           onClick={switchToMobileScan}
                           className="text-white/65 transition-colors hover:text-white"
                         >
-                          Use Mobile QR
+                          Use QR or link
                         </button>
                       </div>
                     </>
                   ) : freighterIssue === "insecure" ? (
                     <>
                       <p className="font-medium text-white">
-                        Freighter blocked localhost
+                        Freighter needs a secure connection
                       </p>
                       <p className="mt-1 text-white/60">
-                        In Freighter go to Settings → Preferences → Advanced and
-                        allow non-HTTPS, then retry.
+                        Use a trusted HTTPS address or try a browser with Freighter installed.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
-                        <a
-                          href="https://paythreewallet.vercel.app/dashboard?connect=freighter"
-                          className="font-medium text-white underline underline-offset-4"
-                        >
-                          Open HTTPS site ↗
-                        </a>
                         <button
                           type="button"
                           onClick={switchToMobileScan}
                           className="text-white/65 transition-colors hover:text-white"
                         >
-                          Use Mobile QR
+                          Use QR or link
                         </button>
                       </div>
                     </>
@@ -330,7 +346,7 @@ export function ConnectWallet({
                         Freighter extension not found
                       </p>
                       <p className="mt-1 text-white/60">
-                        Install Freighter and refresh, or use Mobile QR.
+                        Install Freighter and refresh, or use QR or link.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
                         <a
@@ -346,7 +362,7 @@ export function ConnectWallet({
                           onClick={switchToMobileScan}
                           className="text-white/65 transition-colors hover:text-white"
                         >
-                          Use Mobile QR
+                          Use QR or link
                         </button>
                       </div>
                     </>
@@ -357,7 +373,7 @@ export function ConnectWallet({
                       </p>
                       <p className="mt-1 text-white/60">
                         {redundantFreighterMessage(error)
-                          ? "Approve the Freighter prompt to continue, or switch to Mobile QR."
+                          ? "Approve the Freighter prompt to continue, or switch to QR or link."
                           : error}
                       </p>
                     </>
@@ -385,18 +401,18 @@ export function ConnectWallet({
                 {loading
                   ? method === "freighter"
                     ? "Opening Freighter…"
-                    : "Generating QR…"
+                    : "Creating link…"
                   : method === "freighter"
                     ? freighterIssue === "insecure"
                       ? "Retry Freighter"
                       : "Connect Freighter"
-                    : "Show QR code"}
+                    : "Create sign-in link"}
               </button>
 
               <p className="mt-5 text-center text-[12px] text-white/45">
                 {method === "freighter"
                   ? "Stellar Testnet · Freighter browser extension"
-                  : "Scan from your phone camera to approve desktop sign-in"}
+                  : "Approve in another browser or scan a supported mobile link"}
               </p>
             </motion.div>
           )}

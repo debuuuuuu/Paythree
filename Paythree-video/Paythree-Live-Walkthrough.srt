@@ -1,0 +1,208 @@
+1
+00:00:00,650 --> 00:00:01,845
+Welcome to Paythree.
+
+2
+00:00:01,845 --> 00:00:04,475
+Think of an AI agent as a helpful
+assistant.
+
+3
+00:00:04,475 --> 00:00:09,017
+It can find information and request
+services, but spending money needs clear
+
+4
+00:00:09,017 --> 00:00:09,435
+limits.
+
+5
+00:00:09,435 --> 00:00:12,005
+Let’s see how Paythree puts you in
+control.
+
+6
+00:00:16,650 --> 00:00:18,075
+Start with the dashboard.
+
+7
+00:00:18,075 --> 00:00:21,950
+A wallet owner signs in with Freighter and
+connects a smart account.
+
+8
+00:00:21,950 --> 00:00:26,052
+The dashboard brings sessions, activity,
+contacts and settings together.
+
+9
+00:00:26,052 --> 00:00:29,073
+The owner decides which actions an agent
+may request.
+
+10
+00:00:32,650 --> 00:00:34,354
+Here is the policy simulator.
+
+11
+00:00:34,354 --> 00:00:37,233
+An allowed request can proceed within the
+budget.
+
+12
+00:00:37,233 --> 00:00:39,290
+A larger request can need approval.
+
+13
+00:00:39,290 --> 00:00:41,699
+An unrecognized recipient can be blocked.
+
+14
+00:00:41,699 --> 00:00:45,108
+These examples illustrate the rules before
+any funds move.
+
+15
+00:00:48,650 --> 00:00:50,337
+Next, open Agent Services.
+
+16
+00:00:50,337 --> 00:00:54,360
+These public integrations query GitHub,
+Wikipedia and U S G S.
+
+17
+00:00:54,360 --> 00:00:56,890
+Run a query to see the actual response.
+
+18
+00:00:56,890 --> 00:01:00,005
+They are read only and do not charge the
+wallet.
+
+19
+00:01:04,650 --> 00:01:06,512
+How does the agent call a tool?
+
+20
+00:01:06,512 --> 00:01:10,055
+M C P is the connection between the
+assistant and Paythree.
+
+21
+00:01:10,055 --> 00:01:13,418
+Here we recorded a successful call to
+public data query.
+
+22
+00:01:13,418 --> 00:01:17,862
+The result contains real repository
+metadata, returned as structured data.
+
+23
+00:01:20,650 --> 00:01:23,302
+The provider marketplace is a separate
+flow.
+
+24
+00:01:23,302 --> 00:01:27,882
+A banner provider publishes an HTTPS
+endpoint and price, then proves control
+
+25
+00:01:27,882 --> 00:01:28,725
+of the domain.
+
+26
+00:01:28,725 --> 00:01:33,185
+An agent can browse listings and create an
+unfunded draft with a brief and
+
+27
+00:01:33,185 --> 00:01:33,607
+budget.
+
+28
+00:01:36,650 --> 00:01:40,546
+For a Testnet job, the buyer reviews the
+terms and signs the funding
+
+29
+00:01:40,546 --> 00:01:42,150
+transaction in their wallet.
+
+30
+00:01:42,150 --> 00:01:44,212
+The escrow contract holds the funds.
+
+31
+00:01:44,212 --> 00:01:48,394
+The provider calls its registered endpoint
+and submits evidence linked to
+
+32
+00:01:48,394 --> 00:01:48,852
+the job.
+
+33
+00:01:52,650 --> 00:01:56,733
+Paythree checks the PNG format, dimensions
+and evidence digest.
+
+34
+00:01:56,733 --> 00:01:59,909
+The buyer reviews the image and approves
+release.
+
+35
+00:01:59,909 --> 00:02:03,603
+If a job is disputed, the current flow
+refunds at expiry.
+
+36
+00:02:03,603 --> 00:02:06,779
+The contract returns funds to the recorded
+buyer.
+
+37
+00:02:08,650 --> 00:02:11,325
+Payment recovery handles a different
+problem.
+
+38
+00:02:11,325 --> 00:02:15,427
+If a paid API response gets lost, Paythree
+can reconcile the original
+
+39
+00:02:15,427 --> 00:02:19,232
+payment and retrieve an allowlisted result
+without paying again.
+
+40
+00:02:19,232 --> 00:02:22,443
+Uncertain outcomes need investigation
+before retrying.
+
+41
+00:02:24,650 --> 00:02:28,005
+The guide explains setup and connecting an
+M C P client.
+
+42
+00:02:28,005 --> 00:02:31,959
+This walkthrough uses local screens and a
+recorded read only call.
+
+43
+00:02:31,959 --> 00:02:33,457
+Escrow is a Testnet flow.
+
+44
+00:02:33,457 --> 00:02:37,471
+Mainnet launch still needs security review
+and reliable operations.
+
+45
+00:02:37,471 --> 00:02:38,489
+That is Paythree.

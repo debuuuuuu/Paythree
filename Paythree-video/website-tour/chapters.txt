@@ -1,0 +1,57 @@
+;FFMETADATA1
+title=Paythree | AI payments on Stellar
+[CHAPTER]
+TIMEBASE=1/30
+START=0
+END=629
+title=Paythree and spending controls
+[CHAPTER]
+TIMEBASE=1/30
+START=629
+END=1189
+title=Agent Services and the GitHub API
+[CHAPTER]
+TIMEBASE=1/30
+START=1189
+END=1507
+title=Freighter and the spending jar
+[CHAPTER]
+TIMEBASE=1/30
+START=1507
+END=2250
+title=Session budgets and permissions
+[CHAPTER]
+TIMEBASE=1/30
+START=2250
+END=2594
+title=Policies and approvals
+[CHAPTER]
+TIMEBASE=1/30
+START=2594
+END=3029
+title=MCP setup in Cursor
+[CHAPTER]
+TIMEBASE=1/30
+START=3029
+END=3633
+title=Publishing a service
+[CHAPTER]
+TIMEBASE=1/30
+START=3633
+END=4025
+title=Testnet escrow and refunds
+[CHAPTER]
+TIMEBASE=1/30
+START=4025
+END=4507
+title=Activity and payment recovery
+[CHAPTER]
+TIMEBASE=1/30
+START=4507
+END=4766
+title=Audit log and contacts
+[CHAPTER]
+TIMEBASE=1/30
+START=4766
+END=5250
+title=Emergency controls and closing

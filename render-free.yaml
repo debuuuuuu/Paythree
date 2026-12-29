@@ -1,0 +1,30 @@
+# Free Testnet evaluation only. Does not accept Mainnet funds.
+services:
+  - type: web
+    name: paythree-free-testnet
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render-free
+    plan: free
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    envVars:
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SMART_ACCOUNT_ENCRYPTION_KEY
+        generateValue: true
+      - key: PAY3_RECOVERY_SESSION_KEY
+        generateValue: true
+      - key: STELLAR_NETWORK_PASSPHRASE
+        value: "Test SDF Network ; September 2015"
+      - key: STELLAR_HORIZON_URL
+        value: https://horizon-testnet.stellar.org
+      - key: PAY3_MAINNET_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_MAINNET_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_WORKER_ENABLED
+        value: "false"

@@ -149,9 +149,6 @@ export function Hero() {
             <Link href="/#marketplace" className="btn-ghost">
               Explore Agent Services
             </Link>
-            <a href="#how-it-works" className="btn-ghost">
-              How it works
-            </a>
           </div>
         </div>
 

@@ -2,11 +2,13 @@
 
 # Paythree
 
-**A proposed marketplace for verified AI work and programmable payments on Stellar.**
+**Agent spending controls, API discovery and wallet-approved payments on Stellar Testnet.**
 
-Paythree builds on Pay3's agent spending controls and recoverable x402 payment
-pilot. The intended next step is a marketplace where agents can purchase
-services, verify agreed deliverables, and release or refund escrowed funds.
+Paythree builds on Pay3's spending policies and recoverable x402 payments.
+Connect an agent through MCP, explore public data services, or try a banner
+job with a provider, a delivery deadline and buyer approval.
+
+[Watch the narrated walkthrough](Paythree-video/Paythree-Final.mp4) · [Captions](Paythree-video/Paythree-Final.srt)
 
 </div>
 
@@ -27,13 +29,13 @@ services, verify agreed deliverables, and release or refund escrowed funds.
 | Recoverable x402 purchases, status and reconciliation | Implemented as an opt-in pilot |
 | Payment recovery dashboard | Implemented |
 | Local MCP, PostgreSQL and browser recovery tests | Passed with simulated settlement |
-| Provider API marketplace and job agreements | Proposed |
-| Stellar escrow contract for conditional release and refunds | Proposed |
-| Deliverable verification and dispute resolution | Proposed |
+| [GitHub, Wikipedia and USGS](docs/PUBLIC_DATA_APIS.md) | Read-only queries from the homepage and MCP |
+| Provider listings and job agreements | Banner services, domain checks and job drafts |
+| [Escrow, release and refunds](docs/TESTNET_SETTLEMENT.md) | Testnet workflow with wallet signatures and an expiry worker |
+| Deliverable verification | PNG checks and buyer approval. Disputed jobs refund at expiry. Independent adjudication is pending. |
 
-The recovery pilot has not been verified with a live Stellar Testnet payment.
-The marketplace, escrow and refund policy below describe the intended design.
-They are not deployed features of the current implementation.
+Local recovery tests simulate settlement. Live x402 recovery still needs
+verification with a compatible provider. [Mainnet remains gated](docs/MAINNET_READINESS.md).
 
 ## The product idea
 
@@ -46,7 +48,7 @@ conditional settlement into one purchasing experience. Providers could list
 APIs with prices, input requirements, deadlines and acceptance criteria.
 Agents could discover those listings through MCP or an API.
 
-## Example marketplace purchase
+## Example marketplace purchase on Testnet
 
 1. An agent selects a banner-generation service and submits a brief.
 2. Paythree checks the agent's permissions, price and budget.
@@ -63,7 +65,7 @@ The escrow model locks funds at funding time. Release pays the seller later.
 Network fees may still apply. Delivery access and payment release need a
 defined exchange process so neither party is unfairly exposed.
 
-## How the components would work
+## How the components work
 
 | Component | Intended responsibility |
 | --- | --- |
@@ -79,30 +81,18 @@ off-chain evidence, and the contract enforces the financial rules. Private
 briefs and files should stay off-chain with access controls. The contract
 cannot judge a design's quality by itself.
 
-A proposed job lifecycle is shown below.
-
-```text
-Created → Funded → Submitted → Verified → Released
-                       ↘ Review or dispute → Released or Refunded
-             ↘ Expired → Refund under the agreed rules
-```
+The buyer signs funding in the dashboard. The provider calls the listed API
+and signs the evidence submission. Agents can create drafts and check status.
+Funding still requires the buyer's wallet.
 
 ## Verification and refund policy
 
-A signed provider receipt can identify a request and result. File checks can
-verify measurable properties. A result hash can detect changes to the
-referenced file. None of these alone establishes subjective quality, so a
-human reviewer may be required for design approval.
+The verifier checks the PNG dimensions and evidence digest. The buyer
+reviews the design because file checks alone cannot establish quality.
 
-The proposed policy would define the verifier, acceptance criteria, review
-window, dispute authority and deadline before funding. Decisions must be
-bound to the job and its terms. Repeated requests or attestations must not
-cause another payout.
-
-- **Accepted work** would release the escrowed amount to the provider.
-- **Failed or expired work** would follow the agreed review and refund rules.
-- **Disputed work** would be held for the defined review process, with a
-  deadline and an authorized resolution path.
+- **Accepted work** requires buyer approval and verifier authorization for release.
+- **Expired jobs** can be refunded to the recorded buyer by the settlement worker.
+- **Disputed jobs** remain locked until expiry and then follow the refund path.
 
 A refund from escrow returns the reserved funds to the buyer. A payment
 already released to a provider cannot be automatically reversed by the

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Account, Address, BASE_FEE, Contract, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { escrowNetwork } from "./escrow-network.js";
 import { xlmStroops } from "./jobs-core.js";
 
 export type EscrowTerms = {
@@ -19,7 +20,7 @@ function digest(value: Buffer) {
   return bytes(value);
 }
 
-export function escrowTerms(terms: EscrowTerms, contractId: string) {
+export function escrowTerms(terms: EscrowTerms, contractId: string, passphrase: string = Networks.TESTNET) {
   if (!StrKey.isValidContract(contractId)) throw new Error("Invalid escrow contract");
   address(terms.buyer); address(terms.seller);
   if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,7})?$/.test(terms.priceXlm))
@@ -30,7 +31,7 @@ export function escrowTerms(terms: EscrowTerms, contractId: string) {
     throw new Error("Invalid escrow terms");
   const id = hash("paythree:job:v1:" + terms.jobId);
   const termsHash = hash(JSON.stringify([
-    "paythree:terms:v1", Networks.TESTNET, contractId, id.toString("hex"), terms.listingId,
+    "paythree:terms:v1", passphrase, contractId, id.toString("hex"), terms.listingId,
     terms.buyer, terms.seller, amount.toString(), deadline, terms.brief,
     terms.width, terms.height, terms.endpointUrl,
   ]));
@@ -39,8 +40,8 @@ export function escrowTerms(terms: EscrowTerms, contractId: string) {
 
 // These operations are unsigned. Callers must separately authorize and confirm
 // transactions. Never expose an unrestricted signing or verifier endpoint.
-export function fundEscrowOperation(terms: EscrowTerms, contractId: string) {
-  const t = escrowTerms(terms, contractId);
+export function fundEscrowOperation(terms: EscrowTerms, contractId: string, passphrase: string = Networks.TESTNET) {
+  const t = escrowTerms(terms, contractId, passphrase);
   return new Contract(contractId).call("fund", address(terms.buyer), address(terms.seller),
     digest(t.id), nativeToScVal(t.amount, { type: "i128" }),
     nativeToScVal(BigInt(t.deadline), { type: "u64" }), digest(t.termsHash));
@@ -70,23 +71,17 @@ export function formatXlm(stroops: bigint) {
 }
 
 export async function readProviderEarnings(seller: string) {
-  const contract = process.env.PAY3_ESCROW_CONTRACT_ID;
   const source = process.env.PAY3_ESCROW_READ_SOURCE;
-  const rpcUrl = process.env.PAY3_ESCROW_RPC_URL;
-  if (process.env.PAY3_ESCROW_NETWORK !== "testnet" || !contract || !source || !rpcUrl ||
-      !StrKey.isValidContract(contract) || !StrKey.isValidEd25519PublicKey(source) ||
-      !rpcUrl.startsWith("https://")) return null;
-  const server = new rpc.Server(rpcUrl);
-  const network = await server.getNetwork();
-  if (network.passphrase !== Networks.TESTNET) throw new Error("Escrow RPC network mismatch");
+  if (!process.env.PAY3_ESCROW_NETWORK || !source || !StrKey.isValidEd25519PublicKey(source)) return null;
+  const { contractId, passphrase, server, network } = await escrowNetwork();
   const account = await server.getAccount(source);
-  const tx = new TransactionBuilder(account ?? new Account(source, "0"), {
-    fee: BASE_FEE, networkPassphrase: Networks.TESTNET,
-  }).addOperation(new Contract(contract).call("earnings", address(seller))).setTimeout(30).build();
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE, networkPassphrase: passphrase,
+  }).addOperation(new Contract(contractId).call("earnings", address(seller))).setTimeout(30).build();
   const simulation = await server.simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result)
     throw new Error("Escrow earnings simulation failed");
   const amount: unknown = scValToNative(simulation.result.retval);
   if (typeof amount !== "bigint") throw new Error("Unexpected earnings format");
-  return { amountXlm: formatXlm(amount), network: "testnet", contractId: contract };
+  return { amountXlm: formatXlm(amount), network, contractId };
 }

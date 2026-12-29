@@ -1,0 +1,259 @@
+1
+00:00:00,290 --> 00:00:04,910
+Have you ever wondered what happens
+when your agent needs to make a payment?
+
+2
+00:00:04,940 --> 00:00:07,740
+Well, that's exactly why we built Paythree.
+
+3
+00:00:07,770 --> 00:00:11,510
+Let's say our AI agents want
+to spend 50 USDC.
+
+4
+00:00:11,540 --> 00:00:13,620
+But you've only allowed 20.
+
+5
+00:00:13,650 --> 00:00:15,990
+Paythree asks for your approval.
+
+6
+00:00:16,020 --> 00:00:19,483
+And if it is suspicious or outside
+your allowlist,
+
+7
+00:00:19,513 --> 00:00:20,813
+the payment gets blocked.
+
+8
+00:00:20,963 --> 00:00:23,336
+Now let's explore AI Agent Services.
+
+9
+00:00:23,576 --> 00:00:27,844
+Here's where AI agents can discover
+and interact with APIs.
+
+10
+00:00:28,014 --> 00:00:30,689
+I will enter a Stellar Core repository
+
+11
+00:00:30,719 --> 00:00:32,782
+and run a GitHub query.
+
+12
+00:00:33,052 --> 00:00:35,252
+And here's the actual response from GitHub.
+
+13
+00:00:35,282 --> 00:00:39,442
+An AI agent can perform the same operation
+directly through our MCP server.
+
+14
+00:00:39,632 --> 00:00:40,693
+Let's launch the app.
+
+15
+00:00:40,723 --> 00:00:43,040
+I've already connected
+my Freighter wallet.
+
+16
+00:00:43,070 --> 00:00:46,379
+Instead of giving AI access
+to your entire wallet,
+
+17
+00:00:46,409 --> 00:00:50,023
+you can create a separate spending account
+called a jar.
+
+18
+00:00:50,233 --> 00:00:52,490
+Now let's create an AI session.
+
+19
+00:00:52,800 --> 00:00:56,953
+You can choose your AI client
+and how long it can operate.
+
+20
+00:00:57,163 --> 00:01:00,752
+For example, 100 XLM per day,
+20 per transaction,
+
+21
+00:01:00,782 --> 00:01:03,349
+and anything above 15
+requires my approval.
+
+22
+00:01:03,519 --> 00:01:06,529
+You can also decide what
+your agent is allowed to do,
+
+23
+00:01:06,559 --> 00:01:09,804
+whether it's executing swaps,
+accessing paid APIs,
+
+24
+00:01:09,834 --> 00:01:12,393
+creating marketplace jobs
+or publishing services.
+
+25
+00:01:12,538 --> 00:01:14,843
+You can control every permission.
+
+26
+00:01:14,993 --> 00:01:19,375
+Before letting your agent spend,
+you can test its policies here.
+
+27
+00:01:19,405 --> 00:01:22,784
+Whenever a transaction
+requires your permission,
+
+28
+00:01:22,814 --> 00:01:26,227
+it appears in the Approvals section,
+where you can review it.
+
+29
+00:01:26,467 --> 00:01:29,833
+So how does your AI agent
+actually connect to Paythree?
+
+30
+00:01:29,863 --> 00:01:31,110
+Through our MCP server.
+
+31
+00:01:31,140 --> 00:01:34,884
+You can configure the server URL
+and your session tokens
+
+32
+00:01:34,914 --> 00:01:37,725
+in an MCP-compatible client like Cursor,
+
+33
+00:01:37,755 --> 00:01:40,839
+and your AI agent can access
+its authorized tools.
+
+34
+00:01:40,979 --> 00:01:44,383
+But what if you want to sell an API?
+
+35
+00:01:44,443 --> 00:01:46,669
+That's where the provider marketplace
+comes in.
+
+36
+00:01:47,059 --> 00:01:50,670
+Simply provide your service name,
+description, endpoint,
+
+37
+00:01:50,700 --> 00:01:52,793
+pricing and output dimensions.
+
+38
+00:01:53,003 --> 00:01:55,351
+Publish your service and verify your domain
+
+39
+00:01:55,381 --> 00:01:58,217
+so agents can discover what you offer.
+
+40
+00:01:58,427 --> 00:02:00,773
+There are currently sample listings.
+
+41
+00:02:01,098 --> 00:02:04,493
+For verified services, the buyer
+signs the funding transaction.
+
+42
+00:02:04,523 --> 00:02:06,586
+The payment is held in Stellar escrow.
+
+43
+00:02:06,616 --> 00:02:10,482
+Once the work is verified and approved,
+payment is released.
+
+44
+00:02:10,512 --> 00:02:13,969
+Disputed jobs can be refunded after expiry.
+
+45
+00:02:14,159 --> 00:02:17,242
+Every payment can be tracked
+through the Activity dashboard
+
+46
+00:02:17,272 --> 00:02:20,607
+alongside the actual
+on-chain activity on Stellar.
+
+47
+00:02:20,787 --> 00:02:23,777
+But what happens if you've
+already paid for an API
+
+48
+00:02:23,807 --> 00:02:25,195
+and the response gets lost?
+
+49
+00:02:25,425 --> 00:02:28,733
+Paythree can recover supported requests
+using the original payment proof
+
+50
+00:02:28,763 --> 00:02:30,211
+without paying twice.
+
+51
+00:02:30,241 --> 00:02:34,149
+You can also inspect agent activity
+through the audit log.
+
+52
+00:02:34,539 --> 00:02:38,668
+Your agent can work with familiar names
+instead of complicated wallet addresses.
+
+53
+00:02:38,858 --> 00:02:43,094
+And if anything goes wrong,
+one emergency control lets you revoke
+
+54
+00:02:43,124 --> 00:02:47,354
+every active AI session
+and invalidate its access.
+
+55
+00:02:47,634 --> 00:02:48,650
+That's Paythree.
+
+56
+00:02:48,680 --> 00:02:51,715
+Giving AI agents the ability to pay
+
+57
+00:02:51,745 --> 00:02:54,001
+while keeping you in control.

@@ -1,0 +1,12 @@
+[
+  "Welcome to Paythree. Think of an AI agent as a helpful assistant. It can find information and request services, but spending money needs clear limits. Let’s see how Paythree puts you in control.",
+  "Start with the dashboard. A wallet owner signs in with Freighter and connects a smart account. The dashboard brings sessions, activity, contacts and settings together. The owner decides which actions an agent may request.",
+  "Here is the policy simulator. An allowed request can proceed within the budget. A larger request can need approval. An unrecognized recipient can be blocked. These examples illustrate the rules before any funds move.",
+  "Next, open Agent Services. These public integrations query GitHub, Wikipedia and U S G S. Run a query to see the actual response. They are read only and do not charge the wallet.",
+  "How does the agent call a tool? M C P is the connection between the assistant and Paythree. Here we recorded a successful call to public data query. The result contains real repository metadata, returned as structured data.",
+  "The provider marketplace is a separate flow. A banner provider publishes an HTTPS endpoint and price, then proves control of the domain. An agent can browse listings and create an unfunded draft with a brief and budget.",
+  "For a Testnet job, the buyer reviews the terms and signs the funding transaction in their wallet. The escrow contract holds the funds. The provider calls its registered endpoint and submits evidence linked to the job.",
+  "Paythree checks the PNG format, dimensions and evidence digest. The buyer reviews the image and approves release. If a job is disputed, the current flow refunds at expiry. The contract returns funds to the recorded buyer.",
+  "Payment recovery handles a different problem. If a paid API response gets lost, Paythree can reconcile the original payment and retrieve an allowlisted result without paying again. Uncertain outcomes need investigation before retrying.",
+  "The guide explains setup and connecting an M C P client. This walkthrough uses local screens and a recorded read only call. Escrow is a Testnet flow. Mainnet launch still needs security review and reliable operations. That is Paythree."
+]

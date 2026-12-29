@@ -5,8 +5,8 @@
 Paythree builds on Pay3's Stellar payment controls for AI agents. An agent
 uses MCP to request actions within a user's session permissions and budget.
 The implemented recovery pilot helps retrieve a paid API result after a lost
-response without paying again. The proposed marketplace would let agents buy
-verified work with conditional Stellar escrow.
+response without paying again. The marketplace adds a banner-service workflow
+with wallet-approved escrow, evidence checks and expiry refunds.
 
 Start with the [README](../README.md) for the product overview. The original
 [Pay3 repository](https://github.com/debuuuuuu/PAY3) is the foundation and the
@@ -27,27 +27,29 @@ copied commit history is retained.
 
 ## Marketplace catalog
 
-The [catalog](MARKETPLACE_CATALOG.md) supports provider-declared banner listings,
-MCP discovery and a read-only dashboard. [Job drafts](MARKETPLACE_JOBS.md)
-record agreed terms without executing work or settling funds.
+The homepage also offers [public data integrations](PUBLIC_DATA_APIS.md) for
+GitHub, Wikipedia and USGS. These are read-only and do not participate in
+paid marketplace settlement.
 
-## What is proposed
+The [catalog](MARKETPLACE_CATALOG.md) supports provider-declared banner listings
+and MCP discovery. [Job drafts](MARKETPLACE_JOBS.md) record agreed terms.
+The [settlement flow](TESTNET_SETTLEMENT.md) adds funding, provider execution,
+evidence review, buyer-approved release and expiry refunds on Testnet.
+Mainnet support is gated and requires a separate deployment and review.
 
-The marketplace would add provider API listings, job agreements, delivery
-evidence, a verifier, and a separate Stellar escrow contract. A buyer would
-authorize funding, the provider would submit work, and an authorized decision
-would release funds to the provider or return escrowed funds to the buyer
-under agreed rules. Deadlines and disputes would need explicit resolution
-rules.
+## Marketplace design and remaining work
 
-MCP would expose discovery, job requests and status. The backend would
-coordinate them. A verifier would assess off-chain evidence, and the escrow
-contract would enforce financial authorization and terminal outcomes. A
-provider receipt or file hash alone cannot establish subjective quality.
-Private briefs and deliverables should remain off-chain.
+MCP exposes discovery, job requests and status. The backend coordinates
+provider execution and checks PNG evidence. The buyer approves release and
+the configured verifier signs it. The contract enforces the terminal
+outcome and returns expired funds to the buyer. A provider response or file
+hash alone cannot establish subjective quality. Private briefs and
+deliverables should remain off-chain.
 
-The existing smart account contract is a different component. The marketplace
-escrow, verification, disputes and refunds described above are not implemented.
+The existing smart account contract is a different component. Marketplace
+escrow is implemented for the limited flow above. Independent adjudication,
+automated quality assessment and autonomous agent funding remain unimplemented.
+Disputed jobs refund at expiry in the current policy.
 See [Marketplace vision](MARKETPLACE_README.md) for the example, trust
 boundaries and related work.
 
@@ -86,3 +88,28 @@ Never commit real environment files, credentials or wallet keys. Review
 ## Testnet settlement
 
 See [testnet settlement](TESTNET_SETTLEMENT.md) for wallet-approved escrow, provider execution, evidence review, the refund worker and remaining launch blockers.
+
+## Mainnet escrow
+
+The adapter supports an explicitly gated Mainnet configuration. It remains
+disabled by default and has not been validated with real funds. See
+[Mainnet readiness](MAINNET_READINESS.md) for deployment requirements, security
+checks and outstanding launch work. Use separate databases and credentials
+for Testnet and Mainnet.
+
+See [Render Free Testnet setup](RENDER_FREE.md), [Render Mainnet setup](RENDER_MAINNET.md), [Railway Mainnet setup](RAILWAY_MAINNET.md) and the
+[security review](SECURITY_REVIEW_MAINNET.md) for launch blockers and test evidence.
+
+## Signing in from an extension-free browser
+
+On the dashboard select **QR or link** and **Create sign-in link**. Keep the
+original tab open. With a loopback site, copy the private link into a browser
+with Freighter on the same computer. Only approve a sign-in you started
+yourself. The link expires in three minutes. Never share or record the link.
+This signs in the original tab. Wallet transaction signing still needs a
+compatible wallet in the browser that initiates the transaction.
+
+For mobile use, configure a reachable HTTPS QR origin served by the same
+backend, or set NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID in the web build to
+allow direct pairing from a local desktop through a compatible Stellar wallet
+with message signing. Without either, the local site offers browser handoff.

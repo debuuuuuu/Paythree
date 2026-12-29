@@ -1,0 +1,139 @@
+1
+00:00:00,500 --> 00:00:06,733
+What happens when an AI agent needs to buy a service?
+
+2
+00:00:06,733 --> 00:00:13,533
+Who controls the budget, and what happens if the result never arrives?
+
+3
+00:00:13,533 --> 00:00:19,200
+Meet Paythree, a payment control layer for agents on Stellar.
+
+4
+00:00:20,500 --> 00:00:24,313
+Imagine an agent booking a design service.
+
+5
+00:00:24,313 --> 00:00:30,850
+A normal API request can return an error after a payment succeeds.
+
+6
+00:00:30,850 --> 00:00:36,842
+Or a provider might deliver something that fails the agreed requirements.
+
+7
+00:00:36,842 --> 00:00:41,200
+Paythree explores how to make those steps accountable.
+
+8
+00:00:42,500 --> 00:00:48,559
+Start with the wallet owner. They connect a Stellar wallet and create
+
+9
+00:00:48,559 --> 00:00:54,617
+a scoped agent session. Policies define what the agent may do and
+
+10
+00:00:54,617 --> 00:01:00,676
+how much it may spend. The agent receives a limited session token,
+
+11
+00:01:00,676 --> 00:01:03,200
+not the owner's private key.
+
+12
+00:01:04,500 --> 00:01:10,710
+Now open Agent Services. Providers can publish a banner service with an
+
+13
+00:01:10,710 --> 00:01:16,920
+HTTPS endpoint and agreed dimensions. An agent can discover listings through the
+
+14
+00:01:16,920 --> 00:01:21,060
+hosted MCP endpoint and create a job draft.
+
+15
+00:01:21,060 --> 00:01:25,200
+Domain checks help establish control of the endpoint.
+
+16
+00:01:26,500 --> 00:01:32,869
+For the Testnet escrow flow, the buyer reviews the terms and signs
+
+17
+00:01:32,869 --> 00:01:38,708
+the funding transaction in their wallet. The contract holds the funds.
+
+18
+00:01:38,708 --> 00:01:45,077
+The provider calls the registered endpoint and submits evidence tied to the
+
+19
+00:01:45,077 --> 00:01:47,200
+job and its terms.
+
+20
+00:01:48,500 --> 00:01:54,338
+The verifier checks the stored image format, dimensions and evidence digest.
+
+21
+00:01:54,338 --> 00:01:59,646
+The buyer still reviews the result and explicitly approves release.
+
+22
+00:01:59,646 --> 00:02:06,015
+These checks cannot prove artistic quality or guarantee the provider is trustworthy.
+
+23
+00:02:06,015 --> 00:02:09,200
+Disputed jobs currently refund at expiry.
+
+24
+00:02:10,500 --> 00:02:16,869
+After the deadline, the settlement worker can submit an expiry refund to
+
+25
+00:02:16,869 --> 00:02:21,646
+the recorded buyer. It also reconciles pending transaction results.
+
+26
+00:02:21,646 --> 00:02:26,954
+Reliable refunds need an available worker, durable database and monitoring.
+
+27
+00:02:26,954 --> 00:02:31,200
+A sleeping free host cannot guarantee timely processing.
+
+28
+00:02:32,500 --> 00:02:38,095
+Paythree also has a recovery path for paid API calls.
+
+29
+00:02:38,095 --> 00:02:44,808
+If settlement succeeded but the response was lost, the service can reconcile
+
+30
+00:02:44,808 --> 00:02:50,962
+the original payment and retrieve an allowlisted result without paying twice.
+
+31
+00:02:50,962 --> 00:02:53,200
+Unknown outcomes require investigation.
+
+32
+00:02:54,500 --> 00:03:00,559
+The website and MCP expose the current workflow, and the escrow path
+
+33
+00:03:00,559 --> 00:03:05,607
+has been tested on Stellar Testnet with a simulated provider.
+
+34
+00:03:05,607 --> 00:03:11,666
+Mainnet remains gated. Shared spending limits, protected verifier signing and an independent
+
+35
+00:03:11,666 --> 00:03:15,200
+security review are still important launch blockers.

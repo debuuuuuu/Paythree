@@ -54,3 +54,13 @@ yarn-error.log*
 **/target/
 
 .railway/
+
+# Local build caches and duplicate video exports
+*.tsbuildinfo
+__pycache__/
+*.pyc
+/Paythree-video/*.zip
+/Paythree-video/*.wav
+/Paythree-video/*.mp4
+!/Paythree-video/Paythree-Final.mp4
+/Paythree-video/walkthrough-source/assets/*.wav

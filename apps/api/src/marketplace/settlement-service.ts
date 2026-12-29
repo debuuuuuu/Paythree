@@ -1,11 +1,12 @@
 import { Prisma, prisma } from "@pay3/database";
 import { isSessionActive } from "@pay3/session-manager";
 import {
-  Address, BASE_FEE, Keypair, Networks, StrKey, Transaction, TransactionBuilder, rpc,
+  BASE_FEE, StrKey, Transaction, TransactionBuilder, rpc,
 } from "@stellar/stellar-sdk";
 import { CatalogError, isListingReady } from "./catalog-core.js";
 import { escrowTerms, fundEscrowOperation, settlementOperation, type EscrowTerms } from "./escrow-adapter.js";
 import { verifyPngEvidence } from "./png-evidence.js";
+import { escrowNetwork, escrowSettings, escrowVerifier } from "./escrow-network.js";
 import { callProvider } from "./provider-execution.js";
 
 type Action = "fund" | "submit" | "dispute" | "release" | "refund_expired";
@@ -21,15 +22,16 @@ export function isSettlementAction(value: unknown): value is Action {
 }
 function fail(message: string, status = 409): never { throw new CatalogError(message, status); }
 function config() {
-  const contractId = process.env.PAY3_ESCROW_CONTRACT_ID;
-  if (process.env.PAY3_ESCROW_NETWORK !== "testnet" || !contractId || !StrKey.isValidContract(contractId))
-    fail("Testnet escrow is not configured", 503);
-  return { contractId, server: new rpc.Server("https://soroban-testnet.stellar.org", { timeout: 15000 }) };
+  try { return escrowSettings(process.env); }
+  catch { return fail("Escrow is not configured for this network", 503); }
 }
 async function network() {
-  const c = config();
-  if ((await c.server.getNetwork()).passphrase !== Networks.TESTNET) fail("Wrong Stellar network", 503);
-  return c;
+  try { return await escrowNetwork(); }
+  catch { return fail("Escrow network or deployment could not be verified", 503); }
+}
+function assertBinding(settlement: { network: string; contractId: string }, settings: ReturnType<typeof config>) {
+  if (settlement.network !== settings.network || settlement.contractId !== settings.contractId)
+    fail("Escrow binding belongs to a different network or contract");
 }
 async function jobFor(userId: string, jobId: string, actor?: "buyer" | "provider") {
   const job = await prisma.marketplaceJob.findUnique({ where: { id: jobId },
@@ -64,7 +66,8 @@ function positiveDecimal(value: unknown): Prisma.Decimal {
 // own accounting path, so automated spending remains disabled for this flow.
 async function binding(jobId: string, userId: string) {
   const job = await jobFor(userId, jobId, "buyer");
-  const { contractId } = config();
+  const settings = config();
+  const { contractId, passphrase } = settings;
   if (job.status !== "DRAFT" || !isListingReady(job.listing)) fail("A freshly checked active listing is required");
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "MarketplaceJob" WHERE "id" = ${jobId} FOR UPDATE`;
@@ -106,23 +109,27 @@ async function binding(jobId: string, userId: string) {
     const seller = wallets.find(w => w.userId === job.providerId)?.publicKey;
     if (!buyer || !seller || !StrKey.isValidEd25519PublicKey(buyer) ||
         !StrKey.isValidEd25519PublicKey(seller) || buyer === seller) fail("Both parties need distinct linked Stellar wallets");
-    const { termsHash } = escrowTerms(termsFor(job, buyer, seller), contractId);
+    const { termsHash } = escrowTerms(termsFor(job, buyer, seller), contractId, passphrase);
     const settlement = await tx.marketplaceSettlement.upsert({
       where: { jobId }, create: { jobId, buyerWallet: buyer, sellerWallet: seller,
-        contractId, termsHash: termsHash.toString("hex") }, update: {},
+        contractId, network: settings.network, termsHash: termsHash.toString("hex") }, update: {},
     });
     if (settlement.buyerWallet !== buyer || settlement.sellerWallet !== seller ||
-        settlement.contractId !== contractId || settlement.termsHash !== termsHash.toString("hex"))
+        settlement.network !== settings.network || settlement.contractId !== contractId || settlement.termsHash !== termsHash.toString("hex"))
       fail("Settlement binding changed");
     return { job, settlement };
   });
 }
 
-// A transaction is confirmed only by its exact precomputed hash on testnet.
+// A transaction is confirmed only by its exact precomputed hash on its bound network.
 // Keep unknown submissions active until the RPC can establish their outcome.
 export async function reconcileSettlement(jobId: string) {
   const attempt = await prisma.marketplaceSettlementAttempt.findUnique({ where: { activeKey: jobId } });
   if (!attempt) return;
+  const binding = await prisma.marketplaceSettlement.findUnique({ where: { jobId } });
+  if (!binding) fail("Escrow binding missing");
+  const settings = config();
+  assertBinding(binding, settings);
   const { server } = await network();
   const result = await server.getTransaction(attempt.txHash);
   if (result.status === "SUCCESS") {
@@ -159,15 +166,16 @@ export async function reconcileSettlement(jobId: string) {
 export async function prepareSettlement(userId: string, jobId: string, action: Action, internal = false) {
   const transition = transitions[action];
   if (action === "release" && !internal) fail("Use the explicit approval endpoint", 403);
-  const job = await jobFor(userId, jobId, transition.actor);
+  await jobFor(userId, jobId, transition.actor);
+  const settings = await network();
   await reconcileSettlement(jobId);
   const fresh = await jobFor(userId, jobId, transition.actor);
   assertState(fresh.status, action, fresh.deadline);
   const { job: boundJob, settlement } = action === "fund" ? await binding(jobId, userId) :
     { job: fresh, settlement: fresh.settlement };
   if (!settlement) fail("Escrow binding missing");
-  const { contractId, server } = await network();
-  if (contractId !== settlement.contractId) fail("Escrow configuration changed");
+  const { contractId, server, passphrase } = settings;
+  assertBinding(settlement, settings);
   const active = await prisma.marketplaceSettlementAttempt.findUnique({ where: { activeKey: jobId } });
   if (active) {
     if (active.operator && !internal) fail("An operator transaction is pending");
@@ -177,25 +185,30 @@ export async function prepareSettlement(userId: string, jobId: string, action: A
   }
   if (["submit", "release", "dispute"].includes(action) && !settlement.evidenceHash)
     fail("Validated evidence is required");
-  const verifier = action === "release" || (internal && action === "refund_expired") ? verifierKey() : null;
+  const verifier = action === "release" || (internal && action === "refund_expired") ? escrowVerifier() : null;
   const source = verifier?.publicKey() ?? (transition.actor === "buyer" ? settlement.buyerWallet : settlement.sellerWallet);
   const operation = action === "fund"
-    ? fundEscrowOperation(termsFor(boundJob, settlement.buyerWallet, settlement.sellerWallet), contractId)
+    ? fundEscrowOperation(termsFor(boundJob, settlement.buyerWallet, settlement.sellerWallet), contractId, passphrase)
     : settlementOperation(contractId, settlement.buyerWallet, jobId, action,
         settlement.evidenceHash ? Buffer.from(settlement.evidenceHash, "hex") : undefined);
   const account = await server.getAccount(source);
-  const raw = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const raw = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
     .addOperation(operation).setTimeout(180).build();
   const sim = await server.simulateTransaction(raw);
   if (rpc.Api.isSimulationError(sim) || !sim.result) fail("Escrow simulation failed", 409);
   if (sim.result.auth.some(a => a.credentials().switch().name !== "sorobanCredentialsSourceAccount"))
     fail("Escrow requires an unsupported additional signer");
   const prepared = rpc.assembleTransaction(raw, sim).build();
+  if (settings.maxFeeStroops !== null) {
+    const fee = Number(prepared.fee);
+    if (!Number.isSafeInteger(fee) || fee < 100 || fee > settings.maxFeeStroops)
+      fail("Estimated escrow fee exceeds the configured limit", 409);
+  }
   const txHash = prepared.hash().toString("hex");
   const expiresAt = new Date(Number(prepared.timeBounds?.maxTime) * 1000);
   try {
     return await prisma.marketplaceSettlementAttempt.create({ data: {
-      jobId, action, activeKey: jobId, txHash, unsignedXdr: prepared.toXDR(), expiresAt, operator: internal, operatorKey: internal ? "testnet-verifier" : null,
+      jobId, action, activeKey: jobId, txHash, unsignedXdr: prepared.toXDR(), expiresAt, operator: internal, operatorKey: internal ? settings.network + "-verifier" : null,
     } });
   } catch (error) {
     if ((error as { code?: string }).code === "P2002") {
@@ -205,12 +218,6 @@ export async function prepareSettlement(userId: string, jobId: string, action: A
     }
     throw error;
   }
-}
-
-function verifierKey() {
-  const secret = process.env.PAY3_ESCROW_VERIFIER_SECRET;
-  if (!secret || !StrKey.isValidEd25519SecretSeed(secret)) fail("Testnet verifier is not configured", 503);
-  return Keypair.fromSecret(secret);
 }
 
 export async function submitSettlement(userId: string, jobId: string, signedXdr: string, internal = false) {
@@ -223,7 +230,7 @@ export async function submitSettlement(userId: string, jobId: string, signedXdr:
   if (action === "fund" && attempt.state === "PREPARED") await binding(jobId, userId);
   let signed: Transaction;
   try {
-    const parsed = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+    const parsed = TransactionBuilder.fromXDR(signedXdr, config().passphrase);
     if (!(parsed instanceof Transaction)) fail("Invalid transaction", 400);
     signed = parsed;
   } catch { return fail("Invalid signed transaction", 400); }
@@ -257,8 +264,8 @@ export async function approveSettlement(userId: string, jobId: string) {
   const verified = verifyPngEvidence(Buffer.from(job.settlement.evidencePng), { width: job.width, height: job.height });
   if (verified.sha256 !== job.settlement.evidenceHash) fail("Evidence digest mismatch");
   const attempt = await prepareSettlement(userId, jobId, "release", true);
-  const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, Networks.TESTNET);
-  tx.sign(verifierKey());
+  const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, config().passphrase);
+  tx.sign(escrowVerifier());
   return submitSettlement(userId, jobId, tx.toXDR(), true);
 }
 
@@ -268,8 +275,8 @@ export async function refundExpiredAsOperator(jobId: string) {
   if (!job) fail("Job not found", 404);
   const attempt = await prepareSettlement(job.buyerId, jobId, "refund_expired", true);
   if (!attempt.operator) fail("A buyer transaction is pending");
-  const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, Networks.TESTNET);
-  tx.sign(verifierKey());
+  const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, config().passphrase);
+  tx.sign(escrowVerifier());
   return submitSettlement(job.buyerId, jobId, tx.toXDR(), true);
 }
 
@@ -336,7 +343,7 @@ export async function settlementView(userId: string, jobId: string) {
   return { id: job.id, status: job.status, deadline: job.deadline, title: job.title,
     priceXlm: job.priceXlm, brief: job.brief, width: job.width, height: job.height,
     isBuyer: job.buyerId === userId, evidenceHash: job.settlement?.evidenceHash ?? null,
-    contractId: job.settlement?.contractId ?? null,
+    contractId: job.settlement?.contractId ?? null, network: job.settlement?.network ?? null,
     evidenceSource: job.settlement?.evidenceSource ?? null,
     executionState: job.settlement?.executionState ?? null, attempts };
 }

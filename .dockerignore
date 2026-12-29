@@ -11,5 +11,14 @@
 .release-*
 transfer-out.json
 .cursor/mcp.json
+.railway
+.agents
+.codex
+.aws
+.ssh
 
 .railway
+Paythree-video
+manga-clone
+**/__pycache__
+**/*.tsbuildinfo

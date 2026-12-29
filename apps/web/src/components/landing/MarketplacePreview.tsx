@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CatalogBrowser } from "@/components/marketplace/CatalogBrowser";
+import { PublicDataServices } from "@/components/marketplace/PublicDataServices";
 import { SectionAtmosphere } from "./SectionAtmosphere";
 import { LocalBannerSamples } from "./LocalBannerSamples";
 
@@ -15,13 +16,16 @@ export function MarketplacePreview() {
               Discover agent services
             </h2>
             <p className="mt-3 text-[16px] leading-relaxed text-white/60">
-              Search services, compare prices and inspect provider and API health information here on the homepage.
+              Explore live public data integrations and browse provider services on the homepage.
             </p>
           </div>
           <Link href="/dashboard/marketplace/provider?connect=freighter" className="btn-primary-sm">
             Publish a service
           </Link>
         </div>
+        <PublicDataServices />
+        <h3 className="mb-3 text-2xl font-semibold tracking-tight">Provider marketplace</h3>
+        <p className="mb-5 text-sm text-white/60">Banner services with provider listings and payment terms.</p>
         <div className="glass-sheet rounded-[28px] border border-white/12 p-5 md:p-8">
           <CatalogBrowser publicCatalog />
         </div>

@@ -1,3 +1,4 @@
+import { escrowSettings } from "./escrow-network.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { prisma } from "@pay3/database";
 import { recoveryOwner } from "../recovery-owner.js";
@@ -75,10 +76,10 @@ settlementRouter.post("/settlements/:id/prepare", async (req, res) => {
       res.status(400).json({ error: "Invalid action" }); return;
     }
     const attempt = await prepareSettlement(res.locals.userId, String(req.params.id), action);
-    const { TransactionBuilder, Networks, Transaction } = await import("@stellar/stellar-sdk");
-    const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, Networks.TESTNET);
+    const { TransactionBuilder, Transaction } = await import("@stellar/stellar-sdk");
+    const tx = TransactionBuilder.fromXDR(attempt.unsignedXdr, escrowSettings(process.env).passphrase);
     if (!(tx instanceof Transaction)) throw new Error("Unexpected fee-bump transaction");
-    res.json({ unsignedXdr: attempt.unsignedXdr, source: tx.source, txHash: attempt.txHash, expiresAt: attempt.expiresAt });
+    res.json({ unsignedXdr: attempt.unsignedXdr, source: tx.source, txHash: attempt.txHash, expiresAt: attempt.expiresAt, networkPassphrase: escrowSettings(process.env).passphrase });
   } catch (error) { errorResponse(error, res); }
 });
 settlementRouter.post("/settlements/:id/submit", async (req, res) => {
@@ -105,6 +106,9 @@ settlementRouter.post("/settlements/:id/approve", async (req, res) => {
   try {
     if (req.body?.confirm !== "release_to_provider") {
       res.status(400).json({ error: "Explicit release confirmation required" }); return;
+    }
+    if (req.body?.networkPassphrase !== escrowSettings(process.env).passphrase) {
+      res.status(400).json({ error: "Confirm the current escrow network before releasing funds" }); return;
     }
     res.json(await approveSettlement(res.locals.userId, String(req.params.id)));
   } catch (error) { errorResponse(error, res); }

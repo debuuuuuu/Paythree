@@ -53,7 +53,7 @@ export async function connectFreighter(): Promise<string> {
   if (!connected) {
     if (isInsecureHttpOrigin()) {
       throw new Error(
-        "Freighter blocked this http:// site. Open Freighter → Settings → Preferences → Advanced → allow non-HTTPS connections, then refresh. Or use https://paythreewallet.vercel.app"
+        "Freighter needs a secure site. Use a trusted HTTPS address."
       );
     }
     throw new Error("Freighter extension not installed");
@@ -67,7 +67,7 @@ export async function connectFreighter(): Promise<string> {
       /ssl|https|secure|certificate|insecure/i.test(detail)
     ) {
       throw new Error(
-        "Freighter blocked this http:// site. Open Freighter → Settings → Preferences → Advanced → allow non-HTTPS connections, then refresh. Or use https://paythreewallet.vercel.app"
+        "Freighter needs a secure site. Use a trusted HTTPS address."
       );
     }
     throw new Error(detail);
@@ -80,7 +80,7 @@ export type FreighterIssue = "missing" | "denied" | "insecure" | "other";
 
 function isInsecureHttpOrigin(): boolean {
   if (typeof window === "undefined") return false;
-  return window.location.protocol === "http:";
+  return window.location.protocol === "http:" && !window.isSecureContext;
 }
 
 export function classifyFreighterError(message: string): FreighterIssue {

@@ -324,6 +324,7 @@ model MarketplaceSettlement {
   buyerWallet  String
   sellerWallet String
   contractId   String
+  network      String   @default("testnet")
   termsHash    String
   evidenceHash String?
   evidencePng  Bytes?

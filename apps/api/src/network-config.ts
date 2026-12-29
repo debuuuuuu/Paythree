@@ -1,9 +1,13 @@
+import { escrowSettings } from "./marketplace/escrow-network.js";
 export const PUBLIC_PASSPHRASE = "Public Global Stellar Network ; September 2015";
 export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
 
 /** Check configuration before starting an API that could move public-network funds. */
 export function validateMainnetConfig(env: NodeJS.ProcessEnv) {
   const passphrase = env.STELLAR_NETWORK_PASSPHRASE;
+  if (env.PAY3_ESCROW_NETWORK || env.PAY3_ESCROW_WORKER_ENABLED === "true") {
+    escrowSettings(env);
+  }
   if (!passphrase || passphrase === TESTNET_PASSPHRASE) return;
   if (passphrase !== PUBLIC_PASSPHRASE) throw new Error("Unsupported Stellar network passphrase");
   if (env.PAY3_MAINNET_ENABLED !== "true") throw new Error("Mainnet requires PAY3_MAINNET_ENABLED=true");
@@ -17,7 +21,5 @@ export function validateMainnetConfig(env: NodeJS.ProcessEnv) {
   if (env.NEXT_PUBLIC_STELLAR_NETWORK && env.NEXT_PUBLIC_STELLAR_NETWORK !== PUBLIC_PASSPHRASE) {
     throw new Error("Web and API Stellar networks must match");
   }
-  if (env.PAY3_ESCROW_NETWORK || env.PAY3_ESCROW_WORKER_ENABLED === "true") {
-    throw new Error("Marketplace escrow currently supports Testnet only; disable it for Mainnet");
-  }
+
 }

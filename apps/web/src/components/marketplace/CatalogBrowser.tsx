@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { apiFetch } from "@/lib/api";
 import { DraftForm } from "./DraftForm";
+import { ServiceArtwork } from "./ServiceArtwork";
 
 type Listing = {
   id: string;
@@ -25,7 +26,10 @@ type Listing = {
 };
 
 export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: boolean }) {
-  const [listings, setListings] = useState<Listing[]>([]);
+  const [{ listings, fetchedAt }, setCatalog] = useState<{ listings: Listing[]; fetchedAt: number }>({
+    listings: [],
+    fetchedAt: 0,
+  });
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -44,7 +48,7 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
       const data = await apiFetch<{ listings: Listing[] }>(
         "/marketplace/listings"
       );
-      setListings(data.listings);
+      setCatalog({ listings: data.listings, fetchedAt: Date.now() });
     } catch {
       setError(true);
     } finally {
@@ -73,10 +77,10 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
   return (
     <section aria-label="Agent services catalog">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <label className="relative block w-full sm:max-w-sm">
+        <label className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-white/15 bg-black/20 px-4 transition focus-within:border-white/40 focus-within:bg-white/[0.05] sm:max-w-[420px]">
           <span className="sr-only">Search listings</span>
           <svg
-            className="pointer-events-none absolute left-4 top-3.5 text-white/45"
+            className="shrink-0 text-white/50"
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -89,8 +93,8 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search services"
-            className="field-input mt-0 h-11 pl-11"
+            placeholder="Search services by name or description"
+            className="min-w-0 flex-1 bg-transparent py-3 text-[14px] text-white outline-none placeholder:text-white/40"
           />
         </label>
 
@@ -98,8 +102,11 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
           type="button"
           onClick={() => void refresh()}
           disabled={loading}
-          className="btn-ghost-sm"
+          className="btn-ghost-sm inline-flex items-center gap-2"
         >
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" className={loading ? "animate-spin" : ""}>
+            <path d="M20 7v5h-5M4 17v-5h5M5.5 9A7.5 7.5 0 0 1 19 7l1 5M4 12l1 5a7.5 7.5 0 0 0 13.5-2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
@@ -154,7 +161,7 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
         <ul className="grid gap-4 md:grid-cols-2">
           {filtered.map((item) => {
             const monitorAge = item.monitorCheckedAt
-              ? Date.now() - new Date(item.monitorCheckedAt).getTime()
+              ? fetchedAt - new Date(item.monitorCheckedAt).getTime()
               : Number.POSITIVE_INFINITY;
             const monitorFresh = monitorAge >= 0 && monitorAge <= 30 * 60 * 1000;
             const ready = item.ready ?? Boolean(
@@ -164,33 +171,21 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
             return (
               <li
                 key={item.id}
-                className="glass-panel flex min-w-0 flex-col rounded-[24px] p-6"
+                className="glass-panel flex min-w-0 flex-col rounded-[24px] p-5 transition-[border-color,background] hover:border-white/25 focus-within:border-white/30 md:p-6"
               >
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] text-white/85"
-                    aria-hidden
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                      <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.6" />
-                      <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" />
-                      <path d="m5 17 5-5 3 3 3-4 4 5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                    </svg>
+                <ServiceArtwork title={item.title} />
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <span className={`status-pill ${ready ? "status-pill--ok" : "status-pill--warn"}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${ready ? "bg-emerald-300" : "bg-amber-300"}`} aria-hidden="true" />
+                    {ready ? "Ready for jobs" : "Unverified"}
                   </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`status-pill ${ready ? "status-pill--ok" : "status-pill--muted"}`}
-                    >
-                      {ready ? "Ready for jobs" : "Check required"}
-                    </span>
-                    <span className="status-pill status-pill--muted">PNG</span>
-                  </div>
+                  <span className="status-pill status-pill--muted">PNG</span>
                 </div>
 
                 <h3 className="break-words font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold tracking-tight text-white">
                   {item.title}
                 </h3>
-                <p className="mt-2 line-clamp-3 break-words text-[14px] leading-relaxed text-white/60">
+                <p className="mb-5 mt-2 line-clamp-3 break-words text-[14px] leading-relaxed text-white/60">
                   {item.description}
                 </p>
 
@@ -259,6 +254,16 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
               </li>
             );
           })}
+          {!query.trim() && filtered.length % 2 === 1 ? (
+            <li className="flex min-h-44 flex-col items-start justify-center rounded-[24px] border border-dashed border-white/20 bg-white/[0.025] p-6">
+              <span className="mb-3 text-2xl font-light text-white/50" aria-hidden="true">+</span>
+              <h3 className="font-display text-xl font-semibold text-white">Add your service</h3>
+              <p className="mt-1 text-sm leading-relaxed text-white/55">Publish an API for agents to discover.</p>
+              <Link href="/dashboard/marketplace/provider?connect=freighter" className="btn-ghost-sm mt-4">
+                Open provider workspace
+              </Link>
+            </li>
+          ) : null}
         </ul>
       )}
     </section>

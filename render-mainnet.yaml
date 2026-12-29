@@ -1,0 +1,107 @@
+# Opt-in blueprint. Mainnet services deliberately refuse to start until reviewed
+# configuration is activated. See docs/RENDER_MAINNET.md before creating it.
+services:
+  - type: web
+    name: paythree-mainnet-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: 0.5c-512mb
+    region: oregon
+    autoDeployTrigger: off
+    healthCheckPath: /
+    envVars:
+      - key: PAY3_SERVICE_ROLE
+        value: web
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: NEXT_PUBLIC_MCP_URL
+        sync: false
+      - key: API_PROXY_HOSTPORT
+        fromService:
+          type: pserv
+          name: paythree-mainnet-api
+          property: hostport
+
+  - type: pserv
+    name: paythree-mainnet-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: 0.5c-512mb
+    region: oregon
+    autoDeployTrigger: off
+    envVars:
+      - key: PAY3_SERVICE_ROLE
+        value: api
+      - key: PORT
+        value: "4000"
+      - key: STELLAR_NETWORK_PASSPHRASE
+        value: "Public Global Stellar Network ; September 2015"
+      - key: STELLAR_HORIZON_URL
+        value: https://horizon.stellar.org
+      - key: STELLAR_RPC_URL
+        sync: false
+      - key: PAY3_MAINNET_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_MAINNET_ENABLED
+        value: "false"
+      - key: WEB_ORIGIN
+        sync: false
+      - key: PAY3_PUBLIC_MCP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SMART_ACCOUNT_ENCRYPTION_KEY
+        generateValue: true
+      - key: PAY3_RECOVERY_SESSION_KEY
+        generateValue: true
+      - key: PAY3_ESCROW_RPC_URL
+        sync: false
+      - key: PAY3_ESCROW_CONTRACT_ID
+        sync: false
+      - key: PAY3_ESCROW_WASM_HASH
+        sync: false
+      - key: PAY3_ESCROW_VERIFIER_SECRET
+        sync: false
+      - key: PAY3_ESCROW_MAX_FEE_STROOPS
+        sync: false
+      - key: PAY3_ESCROW_READ_SOURCE
+        sync: false
+
+  - type: worker
+    name: paythree-mainnet-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: 0.5c-512mb
+    region: oregon
+    autoDeployTrigger: off
+    envVars:
+      - key: PAY3_SERVICE_ROLE
+        value: worker
+      - key: STELLAR_NETWORK_PASSPHRASE
+        value: "Public Global Stellar Network ; September 2015"
+      - key: STELLAR_HORIZON_URL
+        value: https://horizon.stellar.org
+      - key: STELLAR_RPC_URL
+        sync: false
+      - key: PAY3_MAINNET_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_MAINNET_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_WORKER_ENABLED
+        value: "false"
+      - key: PAY3_ESCROW_RPC_URL
+        sync: false
+      - key: PAY3_ESCROW_CONTRACT_ID
+        sync: false
+      - key: PAY3_ESCROW_WASM_HASH
+        sync: false
+      - key: PAY3_ESCROW_VERIFIER_SECRET
+        sync: false
+      - key: PAY3_ESCROW_MAX_FEE_STROOPS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false

@@ -129,7 +129,8 @@ try {
     clientType: "other", status: "active", expiresAt: new Date(Date.now() + 3600000) } });
   const listing = await prisma.marketplaceListing.create({ data: { providerId: p.id, requestKey: randomUUID(),
     intentDigest: "test", title: "Test banner", description: "Test banner service", endpointUrl: "https://example.com/banner",
-    priceXlm: "1", width: 1, height: 1, verifiedAt: new Date(), endpointCheckedAt: new Date() } });
+    priceXlm: "1", width: 1, height: 1, verifiedAt: new Date(), endpointCheckedAt: new Date(),
+    verifiedDnsValue: "test-fixture", monitorStatus: "HEALTHY", monitorCheckedAt: new Date() } });
   const unauth = await fetch(baseUrl + "/settlements");
   assert.equal(unauth.status, 401);
   const denied = await fetch(baseUrl + "/settlements/drafts", { method: "POST",
@@ -171,7 +172,7 @@ try {
   assert.equal((await sign("submit", p.id, provider)).status, "SUBMITTED");
   console.log("Testing approval");
   const providerBalance = await xlmBalance(provider.publicKey());
-  await api("/settlements/" + job.id + "/approve", b.id, { confirm: "release_to_provider" });
+  await api("/settlements/" + job.id + "/approve", b.id, { confirm: "release_to_provider", networkPassphrase: Networks.TESTNET });
   const final = await confirm();
   assert.equal(final.status, "RELEASED");
   assert.equal(final.evidenceSource, "API");

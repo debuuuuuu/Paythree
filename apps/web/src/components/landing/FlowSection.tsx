@@ -56,7 +56,7 @@ export function FlowSection() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative overflow-hidden bg-[#050506] py-24 text-white md:py-32"
+      className="relative isolate overflow-hidden bg-[#050506] py-24 text-white md:py-32"
     >
       <SectionAtmosphere glow="left" />
 
@@ -82,7 +82,7 @@ export function FlowSection() {
 
           <div className="grid gap-4 md:grid-cols-5 md:gap-4">
             {FLOW_STEPS.map((step, i) => (
-              <div key={step.label} data-flow-step className="group relative">
+              <div key={step.label} data-flow-step className="group relative flex flex-col">
                 <div className="mb-4 flex items-center gap-3 md:mb-5 md:flex-col md:gap-0">
                   <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-[#08080a] font-[family-name:var(--font-jetbrains-mono)] text-[12px] text-white/80 transition-colors duration-300 group-hover:border-white/45 group-hover:text-white">
                     {String(i + 1).padStart(2, "0")}
@@ -92,7 +92,7 @@ export function FlowSection() {
                   ) : null}
                 </div>
 
-                <article className="glass-sheet h-full rounded-[24px] border border-white/12 p-5 transition-colors duration-300 group-hover:border-white/22">
+                <article className="glass-sheet flex-1 rounded-[24px] border border-white/12 p-5 transition-colors duration-300 group-hover:border-white/22">
                   <p className="text-[12px] font-medium text-white/45">
                     {STEP_TAGS[i]}
                   </p>

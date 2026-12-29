@@ -27,7 +27,7 @@ export function walletConnectConfigured(): boolean {
 
 function publicKeyFromSession(session: SessionTypes.Struct): string {
   const accounts = session.namespaces?.stellar?.accounts ?? [];
-  const first = accounts[0];
+  const first = accounts.find(account => account.startsWith(WC_STELLAR_CHAIN + ":"));
   if (!first) throw new Error("WalletConnect session has no Stellar account");
   // CAIP-10: stellar:pubnet:G... or stellar:testnet:G...
   const parts = first.split(":");
@@ -37,6 +37,7 @@ function publicKeyFromSession(session: SessionTypes.Struct): string {
 }
 
 export type WcConnectHandlers = {
+  scanOnDesktop?: boolean;
   onUri?: (uri: string) => void;
 };
 
@@ -67,14 +68,9 @@ export async function completeQrLoginWithWalletConnect(
   const { uri, approval } = await client.connect({
     requiredNamespaces: {
       stellar: {
-        methods: [
-          "stellar_signMessage",
-          "stellar_signXDR",
-          "stellar_signAndSubmitXDR",
-          "stellar_signAuthEntry",
-        ],
+        methods: ["stellar_signMessage"],
         chains: [WC_STELLAR_CHAIN],
-        events: ["accountsChanged"],
+        events: [],
       },
     },
   });
@@ -83,46 +79,44 @@ export async function completeQrLoginWithWalletConnect(
     handlers?.onUri?.(uri);
     // Deep-link on mobile when the wallet is installed
     try {
-      window.location.href = uri;
+      if (!handlers?.scanOnDesktop) window.location.href = uri;
     } catch {
       /* ignore */
     }
   }
 
   const session = await approval();
-  const publicKey = publicKeyFromSession(session);
-
-  const challenge = await apiFetch<AuthChallengeResponse>("/auth/challenge", {
-    method: "POST",
-    body: JSON.stringify({ publicKey }),
-  });
-
-  const result = (await client.request({
-    topic: session.topic,
-    chainId: WC_STELLAR_CHAIN,
-    request: {
-      method: "stellar_signMessage",
-      params: { message: challenge.message },
-    },
-  })) as { signature?: string };
-
-  if (!result?.signature) {
-    throw new Error("Wallet did not return a signature");
-  }
-
-  await completeQrLoginWithSignature(
-    loginId,
-    publicKey,
-    challenge.nonce,
-    normalizeWalletSignature(result.signature)
-  );
-
   try {
+    const publicKey = publicKeyFromSession(session);
+
+    const challenge = await apiFetch<AuthChallengeResponse>("/auth/challenge", {
+      method: "POST",
+      body: JSON.stringify({ publicKey }),
+    });
+
+    const result = (await client.request({
+      topic: session.topic,
+      chainId: WC_STELLAR_CHAIN,
+      request: {
+        method: "stellar_signMessage",
+        params: { message: challenge.message },
+      },
+    })) as { signature?: string };
+
+    if (!result?.signature) {
+      throw new Error("Wallet did not return a signature");
+    }
+
+    await completeQrLoginWithSignature(
+      loginId,
+      publicKey,
+      challenge.nonce,
+      normalizeWalletSignature(result.signature)
+    );
+  } finally {
     await client.disconnect({
       topic: session.topic,
-      reason: { code: 6000, message: "Pay3 QR login complete" },
-    });
-  } catch {
-    /* ignore */
+      reason: { code: 6000, message: "Pay3 QR login finished" },
+    }).catch(() => {});
   }
 }

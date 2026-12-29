@@ -21,7 +21,7 @@ const port = Number(process.env.PORT ?? 4000);
 export default app;
 
 if (!process.env.VERCEL) {
-  app.listen(port, () => {
+  app.listen(port, process.env.PAY3_API_BIND_HOST ?? "0.0.0.0", () => {
     const backend = authBackend();
     console.log(`pay3-api listening on http://localhost:${port}`);
     if (backend === "memory") {

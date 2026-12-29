@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/dashboard/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { apiFetch } from "@/lib/api";
-import { IS_MAINNET, stellarExpertTxUrl } from "@/lib/network";
+import { IS_MAINNET, NETWORK_LABEL, STELLAR_NETWORK, stellarExpertTxUrl } from "@/lib/network";
 import { signTransactionWithFreighter } from "@/lib/wallet";
 
 type Job = {
@@ -22,6 +22,7 @@ type Detail = Job & {
   height: number;
   evidenceHash: string | null;
   contractId: string | null;
+  network: "testnet" | "mainnet" | null;
   evidenceSource: string | null;
   executionState: string | null;
   attempts: { action: string; txHash: string; state: string }[];
@@ -99,16 +100,18 @@ export function SettlementPanel() {
   }
 
   async function sign(action: "fund" | "submit" | "dispute" | "refund_expired") {
-    if (!selected || IS_MAINNET) return;
+    if (!selected) return;
     const id = selected.id;
     const prepared = await apiFetch<{
       unsignedXdr: string;
       source: string;
       txHash: string;
+      networkPassphrase: string;
     }>(`/marketplace/settlements/${encodeURIComponent(id)}/prepare`, {
       method: "POST",
       body: JSON.stringify({ action }),
     });
+    if (prepared.networkPassphrase !== STELLAR_NETWORK) throw new Error("Website and escrow networks differ. Contact support.");
     const signedXdr = await signTransactionWithFreighter(
       prepared.unsignedXdr,
       prepared.source
@@ -151,9 +154,11 @@ export function SettlementPanel() {
 
   async function approve() {
     if (!selected) return;
+    if (selected.network !== (IS_MAINNET ? "mainnet" : "testnet"))
+      throw new Error("Website and escrow networks differ. Contact support.");
     const result = await apiFetch<{ state: string }>(
       `/marketplace/settlements/${encodeURIComponent(selected.id)}/approve`,
-      { method: "POST", body: JSON.stringify({ confirm: "release_to_provider" }) }
+      { method: "POST", body: JSON.stringify({ confirm: "release_to_provider", networkPassphrase: STELLAR_NETWORK }) }
     );
     setMessage(
       result.state === "CONFIRMED"
@@ -190,11 +195,11 @@ export function SettlementPanel() {
     <button
       type="button"
       className={primary ? "btn-primary-sm" : "btn-ghost-sm"}
-      disabled={busy || IS_MAINNET}
+      disabled={busy}
       onClick={() =>
         setConfirmState({
           title: `${label}?`,
-          body: `${label} on Stellar testnet. Your Freighter wallet will ask you to sign.`,
+          body: `${label} on ${NETWORK_LABEL}. Your Freighter wallet will ask you to sign.${IS_MAINNET ? " Real XLM and network fees may be involved." : ""}`,
           confirmLabel: label,
           destructive,
           run: () => sign(action),
@@ -206,15 +211,14 @@ export function SettlementPanel() {
   );
 
   return (
-    <section className="space-y-6" aria-label="Testnet jobs">
+    <section className="space-y-6" aria-label="Marketplace jobs">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-[family-name:var(--font-space-grotesk)] text-[20px] font-semibold text-white">
             Jobs and settlement
           </h2>
           <p className="mt-1 text-[14px] text-white/55">
-            Testnet only. Funding and submission require the linked wallet to
-            sign.
+            {NETWORK_LABEL} · Funding and submission require the linked wallet to sign.
           </p>
         </div>
         <button
@@ -318,13 +322,12 @@ export function SettlementPanel() {
                   disabled={
                     busy ||
                     !preview ||
-                    IS_MAINNET ||
                     selected.evidenceSource !== "API"
                   }
                   onClick={() =>
                     setConfirmState({
                       title: "Release payment to provider?",
-                      body: "Approving this deliverable releases escrowed testnet funds to the provider.",
+                      body: `Approving releases escrowed funds to the provider on ${NETWORK_LABEL}.`,
                       confirmLabel: "Approve and release",
                       run: approve,
                     })

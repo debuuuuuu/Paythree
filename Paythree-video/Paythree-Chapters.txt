@@ -1,0 +1,11 @@
+00:00 Paythree and spending controls
+00:21 Agent Services and the GitHub API
+00:40 Freighter and the spending jar
+00:50 Session budgets and permissions
+01:15 Policies and approvals
+01:26 MCP setup in Cursor
+01:41 Publishing a service
+02:01 Testnet escrow and refunds
+02:14 Activity and payment recovery
+02:30 Audit log and contacts
+02:39 Emergency controls and closing

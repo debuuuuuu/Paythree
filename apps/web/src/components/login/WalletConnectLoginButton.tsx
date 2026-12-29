@@ -10,6 +10,7 @@ import { LoginQr } from "@/components/dashboard/LoginQr";
 type Props = {
   loginId: string;
   disabled?: boolean;
+  scanOnDesktop?: boolean;
   onDone: () => void;
   onError: (message: string) => void;
 };
@@ -17,6 +18,7 @@ type Props = {
 export function WalletConnectLoginButton({
   loginId,
   disabled,
+  scanOnDesktop,
   onDone,
   onError,
 }: Props) {
@@ -36,12 +38,14 @@ export function WalletConnectLoginButton({
     onError("");
     try {
       await completeQrLoginWithWalletConnect(loginId, {
+        scanOnDesktop,
         onUri: (uri) => setWcUri(uri),
       });
       onDone();
     } catch (err) {
       onError(err instanceof Error ? err.message : "WalletConnect failed");
     } finally {
+      setWcUri(null);
       setLoading(false);
     }
   }
@@ -63,9 +67,9 @@ export function WalletConnectLoginButton({
       {wcUri ? (
         <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
           <p className="mb-3 text-xs text-white/50">
-            If your wallet didn’t open, scan this WalletConnect QR:
+            {scanOnDesktop ? "Scan in your Stellar wallet app and approve the sign-in message." : "If your wallet didn’t open, scan this WalletConnect QR."}
           </p>
-          <LoginQr url={wcUri} size={180} />
+          <LoginQr url={wcUri} size={224} />
         </div>
       ) : null}
     </div>

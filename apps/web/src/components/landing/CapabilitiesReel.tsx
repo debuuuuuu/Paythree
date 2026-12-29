@@ -102,21 +102,16 @@ export function CapabilitiesReel() {
       if (!revealed) return;
 
       const mm = gsap.matchMedia();
-      mm.add("(min-width: 768px)", () => {
+      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
         const wrap = wrapRef.current;
-        const pin = pinRef.current;
-        if (!wrap || !pin) return;
+        if (!wrap) return;
 
         const total = FEATURE_BEATS.length;
         const st = ScrollTrigger.create({
           trigger: wrap,
           start: "top top",
-          end: () => `+=${(total - 1) * window.innerHeight * 0.85}`,
-          pin,
-          pinSpacing: true,
-          anticipatePin: 1,
+          end: "bottom bottom",
           invalidateOnRefresh: true,
-          scrub: 0.55,
           onUpdate: (self) => {
             const index = Math.min(
               total - 1,
@@ -161,12 +156,15 @@ export function CapabilitiesReel() {
   );
 
   return (
-    <div ref={wrapRef} className="relative overflow-hidden bg-[#050506] text-white">
-      <SectionAtmosphere glow="right" showRings />
-
-      <div className="space-y-10 px-6 py-20 md:hidden">
+    <div
+      ref={wrapRef}
+      className="capabilities-reel-track relative isolate bg-[#050506] text-white"
+      style={{ "--reel-height": `${100 + (FEATURE_BEATS.length - 1) * 85}dvh` } as React.CSSProperties}
+    >
+      <div className="relative space-y-10 px-6 py-20 md:hidden md:motion-reduce:block">
+        <SectionAtmosphere glow="right" showRings />
         {FEATURE_BEATS.map((item, i) => (
-          <article key={item.title}>
+          <article key={item.title} className="relative">
             <p className="text-[13px] font-medium text-white/45">{item.kicker}</p>
             <h2 className="mt-2 font-display text-[1.85rem] font-bold tracking-[-0.04em] leading-[1.1]">
               {item.title}
@@ -181,9 +179,10 @@ export function CapabilitiesReel() {
 
       <div
         ref={pinRef}
-        className="relative hidden min-h-[100dvh] flex-col justify-center py-16 md:flex md:py-20"
+        className="relative hidden min-h-[100dvh] flex-col justify-center py-16 md:flex md:py-20 md:motion-safe:sticky md:motion-safe:top-0 md:motion-reduce:hidden"
       >
-        <div className="mx-auto grid w-full max-w-[1440px] items-center gap-14 px-14 md:grid-cols-[1.1fr_0.9fr] xl:px-24">
+        <SectionAtmosphere glow="right" showRings />
+        <div className="relative mx-auto grid w-full max-w-[1440px] items-center gap-14 px-14 md:grid-cols-[1.1fr_0.9fr] xl:px-24">
           <div>
             <p className="text-[13px] font-medium text-white/45">How it works</p>
             <div ref={copyRef} className="min-h-[220px]">

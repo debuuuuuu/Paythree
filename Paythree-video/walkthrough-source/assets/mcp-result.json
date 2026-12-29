@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "tool": "public_data_query",
+  "arguments": {
+    "service": "github",
+    "query": "stellar/stellar-core"
+  },
+  "data": {
+    "service": "github",
+    "data": {
+      "repository": "stellar/stellar-core",
+      "description": "Reference implementation for the peer-to-peer agent that manages the Stellar network.",
+      "url": "https://github.com/stellar/stellar-core",
+      "stars": 3317,
+      "forks": 1089,
+      "language": "C++",
+      "updatedAt": "2026-12-24T23:35:03Z"
+    }
+  }
+}
