@@ -117,8 +117,13 @@ async function binding(jobId: string, userId: string) {
     if (settlement.buyerWallet !== buyer || settlement.sellerWallet !== seller ||
         settlement.network !== settings.network || settlement.contractId !== contractId || settlement.termsHash !== termsHash.toString("hex"))
       fail("Settlement binding changed");
+    // A remote PostgreSQL connection can exceed Prisma's 5s default across
+    // the locked budget checks. Recheck time-sensitive gates before commit.
+    if (!isSessionActive(session) || !isListingReady(listing))
+      fail("Session or endpoint check expired during reservation", 409);
+    assertState(current.status, "fund", current.deadline);
     return { job, settlement };
-  });
+  }, { timeout: 20_000 });
 }
 
 // A transaction is confirmed only by its exact precomputed hash on its bound network.
