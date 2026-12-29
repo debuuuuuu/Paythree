@@ -1,5 +1,7 @@
 # Production readiness and hosting
 
+See [Mainnet readiness](MAINNET_READINESS.md) for network configuration and the remaining real-funds work.
+
 ## Current state
 
 Paythree contains a hosted Streamable HTTP MCP handler at `/mcp` inside the

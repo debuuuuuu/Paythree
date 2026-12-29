@@ -5,6 +5,7 @@ import { gsap } from "@/lib/gsap";
 import { useRef } from "react";
 import { Pay3Logo } from "@/components/ui/Logo";
 import { NAV_LINKS } from "@/lib/content";
+import { NETWORK_LABEL } from "@/lib/network";
 import { SectionAtmosphere } from "./SectionAtmosphere";
 
 function CheckIcon() {
@@ -104,7 +105,7 @@ export function Footer() {
           <div className="flex flex-col items-center md:items-start">
             <Pay3Logo size={40} className="h-10 w-10 opacity-90" />
             <p className="mt-4 max-w-xs text-center text-[14px] text-white/50 md:text-left">
-              MCP-powered AI payments. XLM and USDC on testnet; more currencies next.
+              MCP-powered AI payments on {NETWORK_LABEL}.
             </p>
           </div>
 
