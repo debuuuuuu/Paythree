@@ -1,3 +1,5 @@
+import { isHostedQr } from "./qr-policy.js";
+import { probeEndpoint } from "./endpoint-check.js";
 import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { prisma } from "@pay3/database";
@@ -30,6 +32,25 @@ export async function checkVerification(
   if (!listing.verificationToken || !listing.verificationExpiresAt || listing.verificationExpiresAt <= new Date())
     throw new CatalogError("Start a new DNS challenge", 409);
   const record = verificationRecord(listing.endpointUrl, listing.verificationToken);
+  const hosted = isHostedQr(id, listing.endpointUrl);
+  if (hosted) {
+    await probeEndpoint(listing.endpointUrl, id);
+  } else {
+    await checkTxt(record, lookup);
+  }
+  const verifiedAt = new Date();
+  const updated = await prisma.marketplaceListing.updateMany({
+    where: { id, providerId, status: "ACTIVE", verificationToken: listing.verificationToken,
+      verificationExpiresAt: { gt: verifiedAt } },
+    data: { verifiedAt, verifiedDnsValue: hosted ? null : record.value,
+      verifiedHttpsValue: hosted ? id : null, verificationToken: null, verificationExpiresAt: null,
+      endpointCheckedAt: null, monitorStatus: "UNCHECKED", monitorCheckedAt: null },
+  });
+  if (!updated.count) throw new CatalogError("Challenge changed or expired", 409);
+  return { verifiedAt };
+}
+
+async function checkTxt(record: ReturnType<typeof verificationRecord>, lookup: (name: string) => Promise<string[][]>) {
   let answers: string[][];
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -41,13 +62,4 @@ export async function checkVerification(
   finally { if (timer) clearTimeout(timer); }
   if (!answers.some(parts => parts.join("") === record.value))
     throw new CatalogError("DNS record does not match yet", 409);
-  const verifiedAt = new Date();
-  const updated = await prisma.marketplaceListing.updateMany({
-    where: { id, providerId, status: "ACTIVE", verificationToken: listing.verificationToken,
-      verificationExpiresAt: { gt: verifiedAt } },
-    data: { verifiedAt, verifiedDnsValue: record.value, verificationToken: null, verificationExpiresAt: null,
-      endpointCheckedAt: null, monitorStatus: "UNCHECKED", monitorCheckedAt: null },
-  });
-  if (!updated.count) throw new CatalogError("Challenge changed or expired", 409);
-  return { verifiedAt };
 }

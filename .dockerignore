@@ -22,3 +22,4 @@ Paythree-video
 manga-clone
 **/__pycache__
 **/*.tsbuildinfo
+.paythree-local.db

@@ -37,6 +37,11 @@ The [settlement flow](TESTNET_SETTLEMENT.md) adds funding, provider execution,
 evidence review, buyer-approved release and expiry refunds on Testnet.
 Mainnet support is gated and requires a separate deployment and review.
 
+[Link to QR](QR_SERVICE.md) is a first-party Testnet listing that renders an
+HTTPS link as a 512 × 512 PNG. Only the exact operator-selected listing and
+same-origin endpoint can use its HTTPS proof. External providers still need
+DNS TXT verification. Provider execution and submission are manual.
+
 ## Marketplace design and remaining work
 
 MCP exposes discovery, job requests and status. The backend coordinates

@@ -25,7 +25,7 @@ async function withTimeout<T>(operation: Promise<T>, ms: number): Promise<T> {
   } finally { if (timer) clearTimeout(timer); }
 }
 
-export async function probeEndpoint(endpointUrl: string): Promise<void> {
+export async function probeEndpoint(endpointUrl: string, expectedListing?: string): Promise<void> {
   if (!isPublicHttpsUrl(endpointUrl)) throw new CatalogError("Invalid HTTPS endpoint", 400);
   const url = new URL(endpointUrl);
   let addresses: { address: string }[];
@@ -41,7 +41,8 @@ export async function probeEndpoint(endpointUrl: string): Promise<void> {
       path: url.pathname, method: "HEAD", headers: { Host: url.hostname },
       rejectUnauthorized: true, maxHeaderSize: 16384,
     }, res => {
-      resolve(res.statusCode ?? 0);
+      if (expectedListing && res.headers["x-paythree-listing"] !== expectedListing) reject(new Error("Listing proof mismatch"));
+      else resolve(res.statusCode ?? 0);
       res.destroy();
     });
     const timer = setTimeout(() => req.destroy(new Error("Timeout")), 5000);
@@ -59,7 +60,7 @@ export async function checkEndpoint(
 ) {
   const listing = await prisma.marketplaceListing.findFirst({ where: { id, providerId, status: "ACTIVE" } });
   if (!listing) throw new CatalogError("Listing not found", 404);
-  if (!listing.verifiedAt || !listing.verifiedDnsValue) throw new CatalogError("Verify domain ownership first", 409);
+  if (!listing.verifiedAt || !(listing.verifiedDnsValue || listing.verifiedHttpsValue)) throw new CatalogError("Verify domain ownership first", 409);
   const now = new Date();
   const reserved = await prisma.marketplaceListing.updateMany({
     where: { id, providerId, status: "ACTIVE", verifiedAt: { not: null },

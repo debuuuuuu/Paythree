@@ -1,3 +1,4 @@
+import { isHostedQr, validQrBrief } from "./qr-policy.js";
 import { prisma } from "@pay3/database";
 import { CatalogError } from "./catalog-core.js";
 import { createJobs, validateNewJob, type JobStore } from "./jobs-core.js";
@@ -17,6 +18,8 @@ const store: JobStore = {
       const listing = await tx.marketplaceListing.findUniqueOrThrow({ where: { id: intent.listingId } });
       if (listing.providerId === scope.userId) throw new CatalogError("Cannot buy your own listing", 400);
       validateNewJob(intent, listing, now);
+      if (isHostedQr(listing.id, listing.endpointUrl) && !validQrBrief(intent.brief))
+        throw new CatalogError("Enter only an HTTPS URL without credentials (up to 512 bytes)", 400);
       await tx.marketplaceJob.createMany({ data: [{
         ...key, listingId: listing.id, providerId: listing.providerId,
         intentDigest: intent.intentDigest, brief: intent.brief, title: listing.title,

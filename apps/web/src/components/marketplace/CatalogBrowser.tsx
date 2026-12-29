@@ -13,6 +13,7 @@ type Listing = {
   title: string;
   description: string;
   endpointUrl: string;
+  verificationMethod?: "hosted_https" | "dns" | null;
   verifiedAt?: string | null;
   endpointCheckedAt?: string | null;
   monitorStatus?: string;
@@ -210,7 +211,7 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
                       {item.endpointUrl}
                     </p>
                     <p className="text-[12px] text-white/55">
-                      Domain ownership: {item.verifiedAt ? "confirmed" : "not confirmed"}
+                      {item.verificationMethod === "hosted_https" ? "Hosted endpoint (HTTPS)" : "Domain ownership (DNS)"}: {item.verifiedAt ? "confirmed" : "not confirmed"}
                     </p>
                     <p className="text-[12px] text-white/55">
                       API health: {item.monitorStatus === "HEALTHY" ? "responding" : item.monitorStatus === "DNS_FAILED" ? "DNS verification failed" : item.monitorStatus === "HTTPS_FAILED" ? "HTTPS check failed" : "not checked"}
@@ -222,7 +223,7 @@ export function CatalogBrowser({ publicCatalog = false }: { publicCatalog?: bool
                       </p>
                     ) : null}
                     <p className="text-[11px] leading-relaxed text-white/40">
-                      These checks confirm domain control and endpoint response. They do not guarantee provider identity, safety, or output quality.
+                      These checks cover endpoint control and availability. They do not guarantee provider identity, safety, or output quality.
                     </p>
                     <p className="text-[11px] text-white/40">
                       Successful calls recorded: {item.successfulApiCalls ?? 0}
